@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">Aisling</string>
+    <string name="switch_to_shopping_mode">Switch to shopping mode</string>
+    <string name="switch_to_edit_mode">Switch to edit mode</string>
+    <string name="more_options">More options</string>
+    <string name="history">History</string>
+    <string name="add_item_placeholder">Add an item</string>
+    <string name="add_item">Add item</string>
+    <string name="empty_list">Nothing on the list - add items below</string>
+    <string name="add_from_history">Add from history</string>
+    <string name="stores_and_aisles">Stores and aisles</string>
+    <string name="settings">Settings</string>
+    <string name="history_all">All</string>
+    <string name="remove_selected_from_history">Remove selected from history</string>
+    <string name="history_pick_items">Pick items</string>
+    <string name="empty_history">No history yet</string>
+    <string name="no_store">No store</string>
+</resources>
