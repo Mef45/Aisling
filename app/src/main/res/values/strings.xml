@@ -1,5 +1,4 @@
 <resources>
-    <string name="app_name">Aisling</string>
     <string name="switch_to_shopping_mode">Switch to shopping mode</string>
     <string name="switch_to_edit_mode">Switch to edit mode</string>
     <string name="more_options">More options</string>
@@ -15,4 +14,20 @@
     <string name="history_pick_items">Pick items</string>
     <string name="empty_history">No history yet</string>
     <string name="no_store">No store</string>
+    <string name="no_stores_yet">No stores yet</string>
+    <string name="from_history">From history</string>
+    <string name="stores">Stores</string>
+    <string name="drag_to_reorder">Drag to reorder</string>
+    <string name="new_store">New store</string>
+    <string name="new_aisle">New aisle</string>
+    <string name="add_aisle">Add aisle</string>
+    <string name="delete_shop">Delete %1$s</string>
+    <string name="no_aisles_yet">No aisles yet</string>
+    <string name="store_name">Store name</string>
+    <string name="aisle_name">Aisle name</string>
+    <string name="store_color">Color</string>
+    <string name="store_aisles">Aisles</string>
+    <string name="delete_aisle">Delete aisle %1$s.name</string>
+    <string name="aisle_drag_to_reorder">Drag to change order for aisle %1$s</string>
+    <string name="store_save_changes">Save changes</string>
 </resources>

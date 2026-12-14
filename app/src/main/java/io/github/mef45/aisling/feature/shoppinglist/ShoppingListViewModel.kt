@@ -5,10 +5,13 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.mef45.aisling.data.repository.AisleRepository
 import io.github.mef45.aisling.data.repository.ProductRepository
 import io.github.mef45.aisling.data.repository.SettingsRepository
+import io.github.mef45.aisling.data.repository.StoreRepository
 import io.github.mef45.aisling.model.ListMode
 import io.github.mef45.aisling.model.ProductTree
+import io.github.mef45.aisling.model.buildProductTree
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -22,28 +25,32 @@ data class ShoppingListUiState(
     val tree: ProductTree = ProductTree(emptyList(), emptyList()),
     val collapsedStoreIds: Set<String> = emptySet(),
     val collapsedAisleIds: Set<String> = emptySet(),
-)
+) {
+    val isEmpty: Boolean get() = !isLoading && tree.isEmpty
+}
 
 @HiltViewModel
 class ShoppingListViewModel @Inject constructor(
+    storeRepository: StoreRepository,
+    aisleRepository: AisleRepository,
     private val productRepository: ProductRepository,
     private val settingsRepository: SettingsRepository,
 ) : ViewModel() {
-    val productName = TextFieldState()
+    val productNameState = TextFieldState()
 
     val uiState: StateFlow<ShoppingListUiState> =
         combine(
+            storeRepository.getStoresStream(),
+            aisleRepository.getAislesStream(),
             productRepository.getProductsStream(),
-            settingsRepository.collapsedStoreIds,
-            settingsRepository.collapsedAisleIds,
-            settingsRepository.listMode,
-        ) { products, collapsedStoreIds, collapsedAisleIds, listMode ->
+            settingsRepository.settings,
+        ) { stores, aisles, products, settings ->
             ShoppingListUiState(
                 isLoading = false,
-                mode = listMode,
-                tree = ProductTree(products, emptyList()),
-                collapsedStoreIds = collapsedStoreIds,
-                collapsedAisleIds = collapsedAisleIds,
+                mode = settings.listMode,
+                tree = buildProductTree(stores, aisles, products),
+                collapsedStoreIds = settings.collapsedStoreIds,
+                collapsedAisleIds = settings.collapsedAisleIds,
             )
         }.stateIn(
             viewModelScope,
@@ -52,17 +59,17 @@ class ShoppingListViewModel @Inject constructor(
         )
 
     fun createProduct(onAdded: (productId: String) -> Unit) {
-        val name = productName.text.toString().trim()
+        val name = productNameState.text.toString().trim()
 
         if (name.isEmpty()) return
 
+        productNameState.clearText()
+
         viewModelScope.launch {
             val id = productRepository.createProduct(name)
-            productName.clearText()
             onAdded(id)
         }
     }
-
 
     fun setStoreCollapsed(storeId: String, collapsed: Boolean) {
         viewModelScope.launch {

@@ -15,6 +15,10 @@ import io.github.mef45.aisling.feature.history.HistoryKey
 import io.github.mef45.aisling.feature.history.historyEntry
 import io.github.mef45.aisling.feature.shoppinglist.ShoppingListKey
 import io.github.mef45.aisling.feature.shoppinglist.shoppingListEntry
+import io.github.mef45.aisling.feature.store.StoreKey
+import io.github.mef45.aisling.feature.store.storeEntry
+import io.github.mef45.aisling.feature.stores.StoresKey
+import io.github.mef45.aisling.feature.stores.storesEntry
 
 @Composable
 fun AppNavDisplay() {
@@ -32,11 +36,18 @@ fun AppNavDisplay() {
         entryProvider = entryProvider {
             shoppingListEntry(
                 onOpenHistory = { backStack.add(HistoryKey) },
-                onOpenStores = {},
+                onOpenStores = { backStack.add(StoresKey) },
                 onOpenSettings = {},
             )
 
             historyEntry(onBack = back)
+
+            storesEntry(
+                onOpenStore = { backStack.add(StoreKey(it)) },
+                onBack = back
+            )
+
+            storeEntry(onBack = back)
         },
         transitionSpec = {
             slideInHorizontally(initialOffsetX = { it }) togetherWith ExitTransition.KeepUntilTransitionsFinished

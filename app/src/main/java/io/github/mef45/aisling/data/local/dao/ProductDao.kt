@@ -9,8 +9,11 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ProductDao {
-    @Query("SELECT * FROM product")
+    @Query("SELECT * FROM product WHERE status != 'ARCHIVED'")
     fun observeAll(): Flow<List<ProductEntity>>
+
+    @Query("SELECT * FROM product WHERE status = 'ARCHIVED'")
+    fun observeArchived():Flow<List<ProductEntity>>
 
     @Query("SELECT * FROM product WHERE id = :id")
     fun observerById(id: String): Flow<ProductEntity?>

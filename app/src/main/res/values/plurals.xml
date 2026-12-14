@@ -4,4 +4,9 @@
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>
     </plurals>
+
+    <plurals name="aisles_count">
+        <item quantity="one">%d aisle</item>
+        <item quantity="other">%d aisles</item>
+    </plurals>
 </resources>

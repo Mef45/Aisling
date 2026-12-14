@@ -10,11 +10,20 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import io.github.mef45.aisling.model.ListMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
+data class Settings(
+    val collapsedStoreIds: Set<String>,
+    val collapsedAisleIds: Set<String>,
+    val listMode: ListMode,
+)
+
 interface SettingsRepository {
+    val settings: Flow<Settings>
+
     val collapsedStoreIds: Flow<Set<String>>
 
     suspend fun setStoreCollapsed(storeId: String, collapsed: Boolean)
@@ -63,6 +72,18 @@ class DefaultSettingsRepository @Inject constructor(
     override val listMode: Flow<ListMode> = preferences.map { preferences ->
         ListMode.fromName(preferences[KEY_LIST_MODE])
     }.distinctUntilChanged()
+
+    override val settings: Flow<Settings> = combine(
+        collapsedStoreIds,
+        collapsedAisleIds,
+        listMode
+    ) { collapsedStoreIds, collapsedAisleIds, listMode ->
+        Settings(
+            collapsedStoreIds = collapsedStoreIds,
+            collapsedAisleIds = collapsedAisleIds,
+            listMode = listMode,
+        )
+    }
 
     override suspend fun setStoreCollapsed(storeId: String, collapsed: Boolean) {
         updateIdSet(KEY_COLLAPSED_STORE_IDS, storeId, collapsed)

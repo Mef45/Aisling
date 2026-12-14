@@ -14,7 +14,9 @@ import javax.inject.Inject
 data class HistoryUiState(
     val isLoading: Boolean = true,
     val tree: ProductTree = ProductTree(emptyList(), emptyList()),
-)
+) {
+    val isEmpty: Boolean get() = !isLoading && tree.isEmpty
+}
 
 @HiltViewModel
 class HistoryViewModel @Inject constructor(
@@ -28,6 +30,7 @@ class HistoryViewModel @Inject constructor(
             )
         }.stateIn(
             viewModelScope,
-            SharingStarted.WhileSubscribed(5_000), HistoryUiState()
+            SharingStarted.WhileSubscribed(5_000),
+            HistoryUiState(),
         )
 }

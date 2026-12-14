@@ -9,11 +9,11 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface AisleDao {
-    @Query("SELECT * FROM aisle")
+    @Query("SELECT * FROM aisle ORDER BY pos")
     fun observeAll(): Flow<List<AisleEntity>>
 
-    @Query("SELECT * FROM aisle WHERE id = :aisleId")
-    fun observeById(aisleId: String): Flow<AisleEntity>
+    @Query("SELECT * FROM aisle WHERE store_id = :storeId")
+    fun observeByStoreId(storeId: String): Flow<List<AisleEntity>>
 
     @Query("SELECT * FROM aisle WHERE name = :name AND store_id = :storeId")
     suspend fun findByName(name: String, storeId: String): AisleEntity?

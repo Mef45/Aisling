@@ -8,9 +8,13 @@
 /.idea/navEditor.xml
 /.idea/assetWizardSettings.xml
 .DS_Store
+/app/release
 /build
 /captures
 .externalNativeBuild
 .cxx
 local.properties
+keystore.properties
+release.p12
+release.jks
 /.idea/deploymentTargetSelector.xml

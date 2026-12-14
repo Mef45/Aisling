@@ -12,8 +12,13 @@ import kotlin.uuid.Uuid
 
 interface AisleRepository {
     fun getAislesStream(): Flow<List<Aisle>>
+    fun getAislesStream(storeId: String): Flow<List<Aisle>>
 
     suspend fun createAisle(name: String, storeId: String): String
+
+    suspend fun updateAisle(aisle: Aisle): String
+
+    suspend fun deleteAisle(aisle: Aisle)
 }
 
 class DefaultAisleRepository @Inject constructor(
@@ -21,6 +26,10 @@ class DefaultAisleRepository @Inject constructor(
 ) : AisleRepository {
     override fun getAislesStream(): Flow<List<Aisle>> {
         return aisleDao.observeAll().map { it.map(AisleEntity::toExternal) }
+    }
+
+    override fun getAislesStream(storeId: String): Flow<List<Aisle>> {
+        return aisleDao.observeByStoreId(storeId = storeId).map { it.map(AisleEntity::toExternal) }
     }
 
     override suspend fun createAisle(name: String, storeId: String): String {
@@ -38,5 +47,15 @@ class DefaultAisleRepository @Inject constructor(
         aisleDao.upsert(aisle.toEntity())
 
         return aisle.id
+    }
+
+    override suspend fun updateAisle(aisle: Aisle): String {
+        aisleDao.upsert(aisle.toEntity())
+
+        return aisle.id
+    }
+
+    override suspend fun deleteAisle(aisle: Aisle) {
+        aisleDao.delete(aisle.toEntity())
     }
 }

@@ -9,7 +9,11 @@ import io.github.mef45.aisling.data.local.entity.AisleEntity
 import io.github.mef45.aisling.data.local.entity.ProductEntity
 import io.github.mef45.aisling.data.local.entity.StoreEntity
 
-@Database(entities = [StoreEntity::class, AisleEntity::class, ProductEntity::class], version = 1)
+@Database(
+    entities = [StoreEntity::class, AisleEntity::class, ProductEntity::class],
+    version = 1,
+    exportSchema = false,
+)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun storeDao(): StoreDao
     abstract fun aisleDao(): AisleDao
