@@ -7,4 +7,5 @@ data class Product(
     val name: String,
     val status: ProductStatus,
     val qty: String,
+    val deletedAt: Long?,
 )

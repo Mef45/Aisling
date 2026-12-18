@@ -14,10 +14,9 @@ data class StoreNode(
     val unassigned: List<Product>,
 ) {
     val total: Int = aisles.sumOf { it.total } + unassigned.size
-    val left: Int =
-        aisles.sumOf { it.left } + unassigned.count { it.status == ProductStatus.ACTIVE }
-    val cart: List<Product> =
-        (aisles.flatMap { it.products } + unassigned).filter { it.status == ProductStatus.IN_CART }
+    val left: Int = aisles.sumOf { it.left } + unassigned.count { it.status == ProductStatus.ACTIVE }
+    val cart: List<Product> = (aisles.flatMap { it.products } + unassigned)
+        .filter { it.status == ProductStatus.IN_CART }
 }
 
 data class AisleNode(
@@ -53,13 +52,13 @@ fun buildProductTree(
                             add(
                                 AisleNode(
                                     aisle = aisle,
-                                    products = products
-                                )
+                                    products = products,
+                                ),
                             )
                         }
                     },
-                    unassigned = aisleProducts[null].orEmpty()
-                )
+                    unassigned = aisleProducts[null].orEmpty(),
+                ),
             )
         }
     }

@@ -1,9 +1,9 @@
 package io.github.mef45.aisling.data.local.dao
 
 import androidx.room3.Dao
-import androidx.room3.Delete
 import androidx.room3.Embedded
 import androidx.room3.Query
+import androidx.room3.Update
 import androidx.room3.Upsert
 import io.github.mef45.aisling.data.local.entity.StoreEntity
 import kotlinx.coroutines.flow.Flow
@@ -14,24 +14,53 @@ data class StoreSummaryRow(
     val productCount: Int,
 )
 
+data class TotalsRow(
+    val storeCount: Int,
+    val productCount: Int,
+)
+
 @Dao
 interface StoreDao {
-    @Query("SELECT * FROM store ORDER BY pos")
+    @Query("SELECT * FROM store WHERE deleted_at IS NULL ORDER BY pos")
     fun observeAll(): Flow<List<StoreEntity>>
 
-    @Query("SELECT * FROM store WHERE id = :storeId")
-    fun observeById(storeId: String): Flow<StoreEntity?>
+    @Query("SELECT * FROM store WHERE id = :id")
+    fun observeById(id: String): Flow<StoreEntity?>
 
     @Query(
         """
-        SELECT store.*, COUNT(aisle.store_id) AS aisleCount, COUNT(product.store_id) AS productCount
+        SELECT store.*, 
+            (SELECT COUNT(*) FROM aisle WHERE aisle.store_id = store.id) AS aisleCount, 
+            (SELECT COUNT(*) FROM product WHERE product.store_id = store.id) AS productCount
         FROM store
-        LEFT JOIN aisle ON aisle.store_id = store.id
-        LEFT JOIN product on product.store_id = store.id
-        GROUP BY store.id
+        WHERE deleted_at IS NULL
         ORDER BY store.pos
-    """)
+    """,
+    )
     fun observeStoreSummaries(): Flow<List<StoreSummaryRow>>
+
+    @Query(
+        """
+        SELECT store.*, 
+            (SELECT COUNT(*) FROM aisle WHERE aisle.store_id = store.id) AS aisleCount, 
+            (SELECT COUNT(*) FROM product WHERE product.store_id = store.id) AS productCount
+        FROM store
+        WHERE store.id = :id
+        """,
+    )
+    fun observeStoreSummary(id: String): Flow<StoreSummaryRow?>
+
+    @Query(
+        """
+        SELECT
+            (SELECT COUNT(*) FROM store WHERE deleted_at IS NULL) as storeCount,
+            (SELECT COUNT(*) FROM product) as productCount
+    """,
+    )
+    fun observeTotals(): Flow<TotalsRow>
+
+    @Query("SELECT * FROM store WHERE id = :id")
+    suspend fun findById(id: String): StoreEntity?
 
     @Query("SELECT * FROM store WHERE name = :name")
     suspend fun findByName(name: String): StoreEntity?
@@ -42,6 +71,15 @@ interface StoreDao {
     @Upsert
     suspend fun upsert(store: StoreEntity)
 
-    @Delete
-    suspend fun delete(store: StoreEntity)
+    @Update
+    suspend fun update(store: StoreEntity): Int
+
+    @Query("UPDATE store SET deleted_at = :ms WHERE id IN (:ids) AND deleted_at IS NULL")
+    suspend fun delete(ids: Set<String>, ms: Long = System.currentTimeMillis())
+
+    @Query("UPDATE store SET deleted_at = null WHERE id IN (:ids) AND deleted_at IS NOT NULL")
+    suspend fun restore(ids: Set<String>)
+
+    @Query("DELETE FROM store WHERE id IN (:ids) AND deleted_at IS NOT NULL")
+    suspend fun purge(ids: Set<String>)
 }

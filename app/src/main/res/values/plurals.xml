@@ -9,4 +9,14 @@
         <item quantity="one">%d aisle</item>
         <item quantity="other">%d aisles</item>
     </plurals>
+
+    <plurals name="stores_count">
+        <item quantity="one">%d store</item>
+        <item quantity="other">%d stores</item>
+    </plurals>
+
+    <plurals name="store_delete_confirmation_desc">
+        <item quantity="one">%1$d item will be kept, but will no longer have a store.</item>
+        <item quantity="other">%1$d items will be kept, but will no longer have a store.</item>
+    </plurals>
 </resources>

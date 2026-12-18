@@ -5,4 +5,5 @@ data class Store(
     val name: String,
     val color: StoreColor,
     val pos: Int,
+    val deletedAt: Long?,
 )

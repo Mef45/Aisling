@@ -9,18 +9,21 @@ import io.github.mef45.aisling.model.ProductStatus
 
 @Entity(
     tableName = "product",
-    foreignKeys = [ForeignKey(
-        entity = StoreEntity::class,
-        parentColumns = ["id"],
-        childColumns = ["store_id"],
-        onDelete = ForeignKey.SET_NULL
-    ), ForeignKey(
-        entity = AisleEntity::class,
-        parentColumns = ["id"],
-        childColumns = ["aisle_id"],
-        onDelete = ForeignKey.SET_NULL
-    )],
-    indices = [Index("store_id"), Index("aisle_id"), Index("status"), Index("name", unique = true)]
+    foreignKeys = [
+        ForeignKey(
+            entity = StoreEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["store_id"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
+        ForeignKey(
+            entity = AisleEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["aisle_id"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
+    ],
+    indices = [Index("store_id"), Index("aisle_id"), Index("status"), Index("name", unique = true)],
 )
 data class ProductEntity(
     @PrimaryKey val id: String,
@@ -29,4 +32,5 @@ data class ProductEntity(
     val name: String,
     val status: ProductStatus,
     val qty: String,
+    @ColumnInfo(name = "deleted_at") val deletedAt: Long?,
 )

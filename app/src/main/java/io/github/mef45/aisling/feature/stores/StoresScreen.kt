@@ -1,6 +1,6 @@
 package io.github.mef45.aisling.feature.stores
 
-import androidx.compose.foundation.background
+import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,21 +8,26 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -31,20 +36,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.result.ResultEffect
 import io.github.mef45.aisling.R
-import io.github.mef45.aisling.model.Store
-import io.github.mef45.aisling.model.StoreColor
+import io.github.mef45.aisling.model.DeletedStoreMeta
 import io.github.mef45.aisling.model.StoreSummary
 import io.github.mef45.aisling.ui.components.AppListItem
 import io.github.mef45.aisling.ui.components.AppTextField
 import io.github.mef45.aisling.ui.components.AppTopBar
 import io.github.mef45.aisling.ui.components.BottomActionBar
+import io.github.mef45.aisling.ui.components.ColorSwatch
 import io.github.mef45.aisling.ui.components.EmptyState
+import io.github.mef45.aisling.ui.preview.PreviewData
 import io.github.mef45.aisling.ui.theme.AislingTheme
+import io.github.mef45.aisling.ui.theme.tabular
 import io.github.mef45.aisling.ui.theme.toColor
+import kotlinx.coroutines.launch
 
 @Composable
 fun StoresRoute(
@@ -57,9 +65,11 @@ fun StoresRoute(
     StoresScreen(
         state = state,
         storeNameState = viewModel.storeNameState,
+        onBack = onBack,
         onAddStore = { viewModel.createStore(onAdded = onOpenStore) },
         onOpenStore = onOpenStore,
-        onBack = onBack,
+        onRestoreStore = viewModel::restoreStore,
+        onPurgeStore = viewModel::purgeStore,
     )
 }
 
@@ -67,21 +77,64 @@ fun StoresRoute(
 fun StoresScreen(
     state: StoresUiState,
     storeNameState: TextFieldState,
-    onOpenStore: (storeId: String) -> Unit,
-    onAddStore: () -> Unit,
     onBack: () -> Unit,
+    onAddStore: () -> Unit,
+    onOpenStore: (storeId: String) -> Unit,
+    onRestoreStore: (id: String) -> Unit,
+    onPurgeStore: (id: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val snackBarHostState = remember { SnackbarHostState() }
+
+    val resources = LocalResources.current
+
+    val scope = rememberCoroutineScope()
+
+    state.stores.forEach {
+        Log.d("LocalEventBus", it.store.id)
+    }
+
+    ResultEffect<DeletedStoreMeta>(resultKey = "deleted_store_meta") { meta ->
+        scope.launch {
+            val result = snackBarHostState.showSnackbar(
+                message = resources.getString(
+                    R.string.item_deleted_message,
+                    meta.name,
+                ),
+                actionLabel = resources.getString(R.string.undo),
+                duration = SnackbarDuration.Short,
+            )
+
+            when (result) {
+                SnackbarResult.Dismissed -> onPurgeStore(meta.id)
+                SnackbarResult.ActionPerformed -> onRestoreStore(meta.id)
+            }
+        }
+    }
+
     Scaffold(
         topBar = { AppTopBar(title = stringResource(R.string.stores), onBack = onBack) },
         bottomBar = { BottomBar(storeNameState = storeNameState, onAddStore = onAddStore) },
-        modifier = modifier.fillMaxSize()
+        snackbarHost = { SnackbarHost(hostState = snackBarHostState) },
+        modifier = modifier.fillMaxSize(),
     ) { padding ->
-        StoresContent(
-            state = state,
-            contentPadding = padding,
-            onOpenStore = onOpenStore,
-        )
+        when {
+            state.isLoading -> Box(modifier = Modifier.padding(padding))
+
+            state.isEmpty -> EmptyState(
+                iconRes = R.drawable.store,
+                messageRes = R.string.empty_stores,
+                modifier = modifier
+                    .fillMaxSize()
+                    .padding(padding),
+            )
+
+            else -> StoresContent(
+                storeSummaries = state.stores,
+                contentPadding = padding,
+                onOpenStore = onOpenStore,
+            )
+        }
     }
 }
 
@@ -101,7 +154,6 @@ private fun BottomBar(
         FilledIconButton(
             enabled = storeNameState.text.isNotEmpty(),
             shape = MaterialTheme.shapes.small,
-            modifier = Modifier.size(dimensionResource(R.dimen.control_size)),
             onClick = onAddStore,
         ) {
             Icon(
@@ -109,57 +161,35 @@ private fun BottomBar(
                 contentDescription = stringResource(R.string.add_item),
             )
         }
-
     }
 }
 
 @Composable
 private fun StoresContent(
-    state: StoresUiState,
+    storeSummaries: List<StoreSummary>,
     onOpenStore: (storeId: String) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
 ) {
-    if (state.isLoading) return
-
-    if (state.isEmpty) {
-        EmptyState(
-            iconRes = R.drawable.store,
-            messageRes = R.string.no_stores_yet,
-            modifier = modifier
-                .fillMaxSize()
-                .padding(contentPadding),
-        )
-
-        return
-    }
-
     LazyColumn(
         contentPadding = contentPadding,
         modifier = modifier.fillMaxSize(),
     ) {
-        items(key = { it.store.id }, items = state.stores) { storeSummary ->
+        items(key = { it.store.id }, items = storeSummaries) { storeSummary ->
             AppListItem(
                 leadingContent = {
                     Icon(
                         painter = painterResource(R.drawable.drag_indicator),
-                        contentDescription = stringResource(R.string.drag_to_reorder),
+                        contentDescription = stringResource(R.string.store_drag_to_reorder, storeSummary.store.name),
                     )
                 },
                 content = {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.spacing_medium)),
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = dimensionResource(R.dimen.padding_small))
+                        modifier = Modifier.padding(horizontal = dimensionResource(R.dimen.spacing_small)),
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(9.dp)
-                                .background(
-                                    color = storeSummary.store.color.toColor(),
-                                    shape = RoundedCornerShape(2.dp),
-                                ),
-                        )
+                        ColorSwatch(color = storeSummary.store.color.toColor())
 
                         Column {
                             Text(
@@ -169,8 +199,8 @@ private fun StoresContent(
                             )
 
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.spacing_small)),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
                                     text = pluralStringResource(
@@ -179,13 +209,13 @@ private fun StoresContent(
                                         storeSummary.aisleCount,
                                     ),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = MaterialTheme.typography.bodySmall.tabular(),
                                 )
 
                                 Text(
                                     text = "•",
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = MaterialTheme.typography.bodySmall.tabular(),
                                 )
 
                                 Text(
@@ -195,7 +225,7 @@ private fun StoresContent(
                                         storeSummary.productCount,
                                     ),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = MaterialTheme.typography.bodySmall.tabular(),
                                 )
                             }
                         }
@@ -207,7 +237,7 @@ private fun StoresContent(
                         contentDescription = null,
                     )
                 },
-                onClick = { onOpenStore(storeSummary.store.id) }
+                onClick = { onOpenStore(storeSummary.store.id) },
             )
 
             HorizontalDivider()
@@ -216,6 +246,8 @@ private fun StoresContent(
 }
 
 private class StoresScreenParameterProvider : PreviewParameterProvider<StoresUiState> {
+    private val stores = PreviewData.stores
+
     override val values: Sequence<StoresUiState> = sequenceOf(
         StoresUiState(isLoading = true),
         StoresUiState(isLoading = false, stores = emptyList()),
@@ -223,17 +255,17 @@ private class StoresScreenParameterProvider : PreviewParameterProvider<StoresUiS
             isLoading = false,
             stores = listOf(
                 StoreSummary(
-                    Store(id = "1", name = "Store 1", color = StoreColor.GREEN, pos = 0),
+                    store = stores[0],
                     aisleCount = 12,
                     productCount = 48,
                 ),
                 StoreSummary(
-                    Store(id = "2", name = "Store 2", color = StoreColor.ORANGE, pos = 1),
+                    store = stores[1],
                     aisleCount = 0,
                     productCount = 24,
                 ),
                 StoreSummary(
-                    Store(id = "3", name = "Store 3", color = StoreColor.BLUE, pos = 2),
+                    store = stores[2],
                     aisleCount = 1,
                     productCount = 0,
                 ),
@@ -241,23 +273,23 @@ private class StoresScreenParameterProvider : PreviewParameterProvider<StoresUiS
         ),
     )
 
-    override fun getDisplayName(index: Int): String? {
-        return listOf("Loading", "Empty", "Content").getOrNull(index)?.let { "${index + 1}: $it" }
+    override fun getDisplayName(index: Int): String? = listOf("Loading", "Empty", "Content").getOrNull(index)?.let {
+        "${index + 1}: $it"
     }
 }
 
 @Preview
 @Composable
-fun StoresScreenPreview(
-    @PreviewParameter(StoresScreenParameterProvider::class) state: StoresUiState,
-) {
+fun StoresScreenPreview(@PreviewParameter(StoresScreenParameterProvider::class) state: StoresUiState) {
     AislingTheme {
         StoresScreen(
             state = state,
             storeNameState = TextFieldState(),
-            onAddStore = {},
+            onBack = {},
             onOpenStore = {},
-            onBack = {}
+            onAddStore = {},
+            onRestoreStore = {},
+            onPurgeStore = {},
         )
     }
 }

@@ -28,10 +28,13 @@ sealed interface StoreUiState {
 
     data object NotFound : StoreUiState
 
+    data object Deleted : StoreUiState
+
     data class Success(
         val store: Store,
         val aisles: List<Aisle>,
         val title: String,
+        val productCount: Int,
         val isValid: Boolean,
     ) : StoreUiState
 }
@@ -47,7 +50,7 @@ class StoreViewModel @AssistedInject constructor(
         fun create(storeId: String): StoreViewModel
     }
 
-    private val storeStream = storeRepository.getStoreStream(storeId = storeId)
+    private val storeStream = storeRepository.getStoreSummaryStream(id = storeId)
     private val aislesStream = aisleRepository.getAislesStream(storeId = storeId)
 
     private val draftStore = MutableStateFlow<Store?>(null)
@@ -57,28 +60,34 @@ class StoreViewModel @AssistedInject constructor(
 
     init {
         viewModelScope.launch {
-            draftStore.value = storeStream.first()
+            draftStore.value = storeStream.first()?.store
             draftAisles.value = aislesStream.first()
         }
     }
 
     val uiState: StateFlow<StoreUiState> = combine(
-        storeStream, draftStore,
-        aislesStream, draftAisles
+        storeStream,
+        draftStore,
+        aislesStream,
+        draftAisles,
     ) { savedStore, editedStore, savedAisles, editedAisles ->
         when {
-            savedStore == null -> StoreUiState.NotFound
             editedStore == null || editedAisles == null -> StoreUiState.Loading
+
+            savedStore == null -> StoreUiState.NotFound
+
+            savedStore.store.deletedAt != null -> StoreUiState.Deleted
+
             else -> {
-                val isDirty = editedStore != savedStore || editedAisles != savedAisles
-                val isValid =
-                    editedStore.name.isNotBlank() && editedAisles.all { it.name.isNotBlank() }
+                val isDirty = editedStore != savedStore.store || editedAisles != savedAisles
+                val isValid = editedStore.name.isNotBlank() && editedAisles.all { it.name.isNotBlank() }
 
                 StoreUiState.Success(
                     store = editedStore,
                     aisles = editedAisles,
-                    title = savedStore.name,
-                    isValid = isDirty && isValid
+                    title = savedStore.store.name,
+                    productCount = savedStore.productCount,
+                    isValid = isDirty && isValid,
                 )
             }
         }
@@ -96,11 +105,17 @@ class StoreViewModel @AssistedInject constructor(
         draftStore.update { it?.copy(color = color) }
     }
 
-    fun onAisleNameChange(aisleId: String, name: String) {
+    fun onAisleNameChange(
+        aisleId: String,
+        name: String,
+    ) {
         draftAisles.update { list ->
             list?.map {
-                if (it.id == aisleId) it.copy(name = name)
-                else it
+                if (it.id == aisleId) {
+                    it.copy(name = name)
+                } else {
+                    it
+                }
             }
         }
     }
@@ -119,18 +134,13 @@ class StoreViewModel @AssistedInject constructor(
 
             draftAisles.update { list ->
                 list?.let { aisles ->
-                    if (aisles.any { it.id == id }) aisles
-                    else aisles + aisle.copy(pos = aisles.size + 1)
+                    if (aisles.any { it.id == id }) {
+                        aisles
+                    } else {
+                        aisles + aisle.copy(pos = aisles.size + 1)
+                    }
                 }
             }
-        }
-    }
-
-    fun deleteStore() {
-        val store = (uiState.value as? StoreUiState.Success)?.store ?: return
-
-        viewModelScope.launch {
-            storeRepository.deleteStore(store)
         }
     }
 
@@ -160,7 +170,14 @@ class StoreViewModel @AssistedInject constructor(
 
             aisles.filter { it !in savedAisles }
                 .forEach { aisle -> aisleRepository.updateAisle(aisle) }
-
         }
+    }
+
+    fun delete(id: String): String {
+        viewModelScope.launch {
+            storeRepository.delete(setOf(id))
+        }
+
+        return id
     }
 }

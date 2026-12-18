@@ -9,7 +9,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
@@ -19,24 +18,21 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.mef45.aisling.R
 import io.github.mef45.aisling.ui.components.AppListItem
-import io.github.mef45.aisling.ui.theme.AislingTheme
+import io.github.mef45.aisling.ui.preview.PreviewContainer
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShoppingListMoreSheet(
-    showMenu: Boolean,
     onOpenHistory: () -> Unit,
     onOpenStores: () -> Unit,
     onOpenSettings: () -> Unit,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (!showMenu) return
-
-    val bottomSheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
+    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
 
     ModalBottomSheet(
-        sheetState = bottomSheetState,
+        sheetState = sheetState,
         onDismissRequest = onDismissRequest,
         modifier = modifier
     ) {
@@ -82,9 +78,7 @@ fun MenuItem(
 @Preview
 @Composable
 private fun SheetContentPreview() {
-    AislingTheme {
-        Surface {
-            SheetContent(onOpenHistory = {}, onOpenStores = {}, onOpenSettings = {})
-        }
+    PreviewContainer {
+        SheetContent(onOpenHistory = {}, onOpenStores = {}, onOpenSettings = {})
     }
 }

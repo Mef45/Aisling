@@ -38,27 +38,26 @@ class ShoppingListViewModel @Inject constructor(
 ) : ViewModel() {
     val productNameState = TextFieldState()
 
-    val uiState: StateFlow<ShoppingListUiState> =
-        combine(
-            storeRepository.getStoresStream(),
-            aisleRepository.getAislesStream(),
-            productRepository.getProductsStream(),
-            settingsRepository.settings,
-        ) { stores, aisles, products, settings ->
-            ShoppingListUiState(
-                isLoading = false,
-                mode = settings.listMode,
-                tree = buildProductTree(stores, aisles, products),
-                collapsedStoreIds = settings.collapsedStoreIds,
-                collapsedAisleIds = settings.collapsedAisleIds,
-            )
-        }.stateIn(
-            viewModelScope,
-            SharingStarted.WhileSubscribed(5_000),
-            ShoppingListUiState(),
+    val uiState: StateFlow<ShoppingListUiState> = combine(
+        storeRepository.getStoresStream(),
+        aisleRepository.getAislesStream(),
+        productRepository.getProductsStream(),
+        settingsRepository.settings,
+    ) { stores, aisles, products, settings ->
+        ShoppingListUiState(
+            isLoading = false,
+            mode = settings.listMode,
+            tree = buildProductTree(stores, aisles, products),
+            collapsedStoreIds = settings.collapsedStoreIds,
+            collapsedAisleIds = settings.collapsedAisleIds,
         )
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        ShoppingListUiState(),
+    )
 
-    fun createProduct(onAdded: (productId: String) -> Unit) {
+    fun createProduct() {
         val name = productNameState.text.toString().trim()
 
         if (name.isEmpty()) return
@@ -66,18 +65,23 @@ class ShoppingListViewModel @Inject constructor(
         productNameState.clearText()
 
         viewModelScope.launch {
-            val id = productRepository.createProduct(name)
-            onAdded(id)
+            productRepository.createProduct(name)
         }
     }
 
-    fun setStoreCollapsed(storeId: String, collapsed: Boolean) {
+    fun setStoreCollapsed(
+        storeId: String,
+        collapsed: Boolean,
+    ) {
         viewModelScope.launch {
             settingsRepository.setStoreCollapsed(storeId, collapsed)
         }
     }
 
-    fun setAisleCollapsed(aisleId: String, collapsed: Boolean) {
+    fun setAisleCollapsed(
+        aisleId: String,
+        collapsed: Boolean,
+    ) {
         viewModelScope.launch {
             settingsRepository.setAisleCollapsed(aisleId, collapsed)
         }

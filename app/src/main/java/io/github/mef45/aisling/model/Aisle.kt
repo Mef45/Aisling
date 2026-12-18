@@ -5,4 +5,5 @@ data class Aisle(
     val storeId: String,
     val name: String,
     val pos: Int,
+    val deletedAt: Long?,
 )

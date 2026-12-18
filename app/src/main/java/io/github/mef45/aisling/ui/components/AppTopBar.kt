@@ -6,7 +6,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -45,8 +44,6 @@ fun AppTopBar(
 @Composable
 private fun AppTopBarPreview() {
     AislingTheme {
-        Surface {
-            AppTopBar(title = "App Bar", onBack = {})
-        }
+        AppTopBar(title = "App Bar", onBack = {})
     }
 }

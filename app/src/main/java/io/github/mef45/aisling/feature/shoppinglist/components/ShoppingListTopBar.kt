@@ -5,7 +5,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -21,7 +20,7 @@ fun ShoppingListTopBar(
     mode: ListMode,
     modeSwitchEnabled: Boolean,
     onModeChange: (mode: ListMode) -> Unit,
-    onMenuClick: () -> Unit,
+    onShowMore: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
@@ -52,7 +51,7 @@ fun ShoppingListTopBar(
                     }
                 }
 
-                IconButton(shape = MaterialTheme.shapes.small, onClick = onMenuClick) {
+                IconButton(shape = MaterialTheme.shapes.small, onClick = onShowMore) {
                     Icon(
                         painter = painterResource(R.drawable.more_vert),
                         contentDescription = stringResource(R.string.more_options),
@@ -69,13 +68,11 @@ fun ShoppingListTopBar(
 @Composable
 private fun TopBarPreview() {
     AislingTheme {
-        Surface {
-            ShoppingListTopBar(
-                mode = ListMode.EDIT,
-                modeSwitchEnabled = true,
-                onModeChange = {},
-                onMenuClick = {}
-            )
-        }
+        ShoppingListTopBar(
+            mode = ListMode.EDIT,
+            modeSwitchEnabled = true,
+            onModeChange = {},
+            onShowMore = {}
+        )
     }
 }

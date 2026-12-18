@@ -8,12 +8,12 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.mef45.aisling.data.repository.StoreRepository
 import io.github.mef45.aisling.model.StoreColor
 import io.github.mef45.aisling.model.StoreSummary
+import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 data class StoresUiState(
     val isLoading: Boolean = true,
@@ -23,9 +23,7 @@ data class StoresUiState(
 }
 
 @HiltViewModel
-class StoresViewModel @Inject constructor(
-    private val storeRepository: StoreRepository,
-) : ViewModel() {
+class StoresViewModel @Inject constructor(private val storeRepository: StoreRepository) : ViewModel() {
     val storeNameState = TextFieldState()
 
     val uiState: StateFlow<StoresUiState> = storeRepository.getStoreSummariesStream()
@@ -46,6 +44,18 @@ class StoresViewModel @Inject constructor(
         viewModelScope.launch {
             val id = storeRepository.createStore(name, StoreColor.entries.random())
             onAdded(id)
+        }
+    }
+
+    fun restoreStore(id: String) {
+        viewModelScope.launch {
+            storeRepository.restore(setOf(id))
+        }
+    }
+
+    fun purgeStore(id: String) {
+        viewModelScope.launch {
+            storeRepository.purge(setOf(id))
         }
     }
 }

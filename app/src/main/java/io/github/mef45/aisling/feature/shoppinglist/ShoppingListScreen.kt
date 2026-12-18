@@ -1,30 +1,34 @@
 package io.github.mef45.aisling.feature.shoppinglist
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -33,13 +37,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.mef45.aisling.R
 import io.github.mef45.aisling.feature.shoppinglist.components.ShoppingListBottomBar
 import io.github.mef45.aisling.feature.shoppinglist.components.ShoppingListMoreSheet
 import io.github.mef45.aisling.feature.shoppinglist.components.ShoppingListTopBar
+import io.github.mef45.aisling.feature.shoppinglist.editor.ProductEditorSheet
+import io.github.mef45.aisling.feature.shoppinglist.editor.ProductEditorViewModel
 import io.github.mef45.aisling.model.Aisle
 import io.github.mef45.aisling.model.ListMode
 import io.github.mef45.aisling.model.Product
@@ -49,9 +54,13 @@ import io.github.mef45.aisling.model.Store
 import io.github.mef45.aisling.model.StoreColor
 import io.github.mef45.aisling.model.buildProductTree
 import io.github.mef45.aisling.ui.components.AppListItem
+import io.github.mef45.aisling.ui.components.ColorSwatch
 import io.github.mef45.aisling.ui.components.EmptyState
+import io.github.mef45.aisling.ui.preview.PreviewData
 import io.github.mef45.aisling.ui.theme.AislingTheme
+import io.github.mef45.aisling.ui.theme.tabular
 import io.github.mef45.aisling.ui.theme.toColor
+import kotlinx.coroutines.launch
 
 @Composable
 fun ShoppingListRoute(
@@ -59,42 +68,91 @@ fun ShoppingListRoute(
     onOpenStores: () -> Unit,
     onOpenSettings: () -> Unit,
     viewModel: ShoppingListViewModel = hiltViewModel(),
+    editorViewModel: ProductEditorViewModel = hiltViewModel(),
 ) {
+    val resources = LocalResources.current
+
+    val scope = rememberCoroutineScope()
+
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val editorState by editorViewModel.uiState.collectAsStateWithLifecycle()
+
+    val snackBarHostState = remember { SnackbarHostState() }
 
     var moreSheetOpen by rememberSaveable { mutableStateOf(false) }
 
     ShoppingListScreen(
         state = state,
+        snackBarHostState = snackBarHostState,
         productNameState = viewModel.productNameState,
         onModeChange = viewModel::setListMode,
-        onMoreClick = { moreSheetOpen = true },
-        onOpenHistory = onOpenHistory,
-        onAddProduct = { viewModel.createProduct(onAdded = {}) },
+        onShowMore = { moreSheetOpen = true },
+        onShowHistory = onOpenHistory,
+        onAddProduct = viewModel::createProduct,
+        onProductClick = editorViewModel::open,
         onStoreCollapsedChange = viewModel::setStoreCollapsed,
-        onAisleCollapsedChange = viewModel::setAisleCollapsed
+        onAisleCollapsedChange = viewModel::setAisleCollapsed,
     )
 
-    ShoppingListMoreSheet(
-        moreSheetOpen,
-        onOpenStores = { moreSheetOpen = false; onOpenStores() },
-        onOpenHistory = { moreSheetOpen = false; onOpenHistory() },
-        onOpenSettings = { moreSheetOpen = false; onOpenSettings() },
-        onDismissRequest = { moreSheetOpen = false }
-    )
+    if (moreSheetOpen) {
+        ShoppingListMoreSheet(
+            onOpenStores = {
+                moreSheetOpen = false
+                onOpenStores()
+            },
+            onOpenHistory = {
+                moreSheetOpen = false
+                onOpenHistory()
+            },
+            onOpenSettings = {
+                moreSheetOpen = false
+                onOpenSettings()
+            },
+            onDismissRequest = { moreSheetOpen = false },
+        )
+    }
+
+    editorState?.let { state ->
+        ProductEditorSheet(
+            state = state,
+            onSave = editorViewModel::save,
+            onDelete = { id ->
+                editorViewModel.delete(id)
+
+                scope.launch {
+                    val result = snackBarHostState.showSnackbar(
+                        message = resources.getString(
+                            R.string.item_deleted_message,
+                            state.product.name.text.toString(),
+                        ),
+                        actionLabel = resources.getString(R.string.undo),
+                        duration = SnackbarDuration.Short,
+                    )
+
+                    when (result) {
+                        SnackbarResult.Dismissed -> editorViewModel.purge(id)
+                        SnackbarResult.ActionPerformed -> editorViewModel.restore(id)
+                    }
+                }
+            },
+            onArchive = { id -> editorViewModel.archive(id) },
+            onDismissRequest = editorViewModel::close,
+        )
+    }
 }
 
 @Composable
-fun ShoppingListScreen(
+private fun ShoppingListScreen(
     state: ShoppingListUiState,
+    snackBarHostState: SnackbarHostState,
     productNameState: TextFieldState,
     onModeChange: (mode: ListMode) -> Unit,
-    onMoreClick: () -> Unit,
-    onOpenHistory: () -> Unit,
+    onShowMore: () -> Unit,
+    onShowHistory: () -> Unit,
     onAddProduct: () -> Unit,
+    onProductClick: (product: Product) -> Unit,
     onStoreCollapsedChange: (storeId: String, collapsed: Boolean) -> Unit,
     onAisleCollapsedChange: (aisleId: String, collapsed: Boolean) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     Scaffold(
         topBar = {
@@ -102,56 +160,57 @@ fun ShoppingListScreen(
                 mode = state.mode,
                 modeSwitchEnabled = !state.tree.isEmpty,
                 onModeChange = { onModeChange(it) },
-                onMenuClick = onMoreClick,
+                onShowMore = onShowMore,
             )
         },
         bottomBar = {
             ShoppingListBottomBar(
                 productNameState = productNameState,
-                onProductAdd = onAddProduct,
-                onHistoryClick = onOpenHistory
+                onShowHistory = onShowHistory,
+                onAddProduct = onAddProduct,
             )
         },
-        modifier = modifier,
+        snackbarHost = {
+            SnackbarHost(hostState = snackBarHostState)
+        },
     ) { padding ->
-        ShoppingListContent(
-            state = state,
-            collapsedStoreIds = state.collapsedStoreIds,
-            collapsedAisleIds = state.collapsedAisleIds,
-            onStoreCollapsedChange = onStoreCollapsedChange,
-            onAisleCollapsedChange = onAisleCollapsedChange,
-            contentPadding = padding,
-        )
+        when {
+            state.isLoading -> Box(modifier = Modifier.padding(padding))
+
+            state.isEmpty -> EmptyState(
+                iconRes = R.drawable.list,
+                messageRes = R.string.empty_list,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+            )
+
+            else -> ShoppingListContent(
+                tree = state.tree,
+                collapsedStoreIds = state.collapsedStoreIds,
+                collapsedAisleIds = state.collapsedAisleIds,
+                onStoreCollapsedChange = onStoreCollapsedChange,
+                onAisleCollapsedChange = onAisleCollapsedChange,
+                onProductClick = onProductClick,
+                contentPadding = padding,
+            )
+        }
     }
 }
 
 @Composable
 private fun ShoppingListContent(
-    state: ShoppingListUiState,
+    tree: ProductTree,
     collapsedStoreIds: Set<String>,
     collapsedAisleIds: Set<String>,
     onStoreCollapsedChange: (storeId: String, collapsed: Boolean) -> Unit,
     onAisleCollapsedChange: (aisleId: String, collapsed: Boolean) -> Unit,
+    onProductClick: (product: Product) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
 ) {
-    if (state.isLoading) return
-
-    val tree = state.tree
-
-    if (state.isEmpty) {
-        EmptyState(
-            iconRes = R.drawable.list,
-            messageRes = R.string.empty_list,
-            modifier = modifier
-                .fillMaxSize()
-                .padding(contentPadding)
-        )
-
-        return
-    }
-
     fun isStoreExpanded(id: String) = id !in collapsedStoreIds
+
     fun isAisleExpanded(id: String) = id !in collapsedAisleIds
 
     LazyColumn(
@@ -166,14 +225,15 @@ private fun ShoppingListContent(
                 StoreHeader(
                     store = Store(
                         id = storeId,
-                        name = stringResource(R.string.no_store),
+                        name = stringResource(R.string.no_store_header),
                         color = StoreColor.YELLOW,
                         pos = -1,
+                        deletedAt = null,
                     ),
                     left = tree.unassigned.count { it.status == ProductStatus.ACTIVE },
                     total = tree.unassigned.size,
                     expanded = storeExpanded,
-                    onClick = { onStoreCollapsedChange(storeId, storeExpanded) }
+                    onClick = { onStoreCollapsedChange(storeId, storeExpanded) },
                 )
             }
 
@@ -181,9 +241,9 @@ private fun ShoppingListContent(
                 items(
                     key = { it.id },
                     contentType = { "product" },
-                    items = tree.unassigned
+                    items = tree.unassigned,
                 ) { product ->
-                    ProductRow(product)
+                    ProductRow(product, onClick = onProductClick)
                 }
             }
         }
@@ -224,9 +284,9 @@ private fun ShoppingListContent(
                     items(
                         key = { it.id },
                         contentType = { "product" },
-                        items = products
+                        items = products,
                     ) { product ->
-                        ProductRow(product = product)
+                        ProductRow(product = product, onClick = onProductClick)
                     }
                 }
             }
@@ -241,12 +301,13 @@ private fun ShoppingListContent(
                         aisle = Aisle(
                             id = aisleId,
                             storeId = store.id,
-                            name = "Unassigned",
-                            pos = -1
+                            name = stringResource(R.string.no_aisle_header),
+                            pos = -1,
+                            deletedAt = null,
                         ),
                         left = unassigned.count { it.status == ProductStatus.ACTIVE },
                         total = unassigned.size,
-                        expanded = true,
+                        expanded = aisleExpanded,
                         onClick = { onAisleCollapsedChange(aisleId, aisleExpanded) },
                     )
                 }
@@ -255,8 +316,9 @@ private fun ShoppingListContent(
                     items(
                         key = { it.id },
                         items = unassigned,
-                        contentType = { "product" }) { product ->
-                        ProductRow(product = product)
+                        contentType = { "product" },
+                    ) { product ->
+                        ProductRow(product = product, onClick = onProductClick)
                     }
                 }
             }
@@ -265,7 +327,7 @@ private fun ShoppingListContent(
 }
 
 @Composable
-fun StoreHeader(
+private fun StoreHeader(
     store: Store,
     left: Int,
     total: Int,
@@ -275,7 +337,7 @@ fun StoreHeader(
 ) {
     val rotation by animateFloatAsState(
         targetValue = if (expanded) 0f else -90f,
-        label = "chevron"
+        label = "chevron",
     )
 
     AppListItem(
@@ -288,17 +350,10 @@ fun StoreHeader(
         },
         content = {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.spacing_small)),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(9.dp)
-                        .background(
-                            color = store.color.toColor(),
-                            shape = RoundedCornerShape(2.dp),
-                        ),
-                )
+                ColorSwatch(color = store.color.toColor())
 
                 Text(
                     text = store.name,
@@ -311,7 +366,7 @@ fun StoreHeader(
             Text(
                 text = pluralStringResource(R.plurals.items_count, total, total),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelMedium.tabular(),
             )
         },
         modifier = modifier,
@@ -320,7 +375,7 @@ fun StoreHeader(
 }
 
 @Composable
-fun AisleHeader(
+private fun AisleHeader(
     aisle: Aisle,
     left: Int,
     total: Int,
@@ -330,20 +385,20 @@ fun AisleHeader(
 ) {
     val rotation by animateFloatAsState(
         targetValue = if (expanded) 0f else -90f,
-        label = "chevron"
+        label = "chevron",
     )
 
     AppListItem(
         content = {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.spacing_small)),
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = dimensionResource(R.dimen.padding_small)),
+                modifier = Modifier.padding(horizontal = dimensionResource(R.dimen.spacing_small)),
             ) {
                 Text(
-                    text = if (aisle.pos == -1) "··" else aisle.pos.toString(),
+                    text = if (aisle.pos == -1) "···" else aisle.pos.toString().padStart(2, '0'),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelMedium.tabular(),
                 )
 
                 Text(
@@ -356,19 +411,19 @@ fun AisleHeader(
         },
         trailingContent = {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.spacing_small)),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = total.toString(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelMedium.tabular(),
                 )
 
                 Icon(
                     painter = painterResource(R.drawable.chevron_down),
                     contentDescription = null,
-                    modifier = Modifier.rotate(rotation)
+                    modifier = Modifier.rotate(rotation),
                 )
             }
         },
@@ -378,10 +433,14 @@ fun AisleHeader(
 }
 
 @Composable
-fun ProductRow(product: Product, modifier: Modifier = Modifier) {
+private fun ProductRow(
+    product: Product,
+    onClick: (product: Product) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     AppListItem(
         content = {
-            Row(modifier = Modifier.padding(horizontal = dimensionResource(R.dimen.padding_large))) {
+            Row(modifier = Modifier.padding(horizontal = dimensionResource(R.dimen.spacing_large))) {
                 Text(
                     text = product.name,
                     overflow = TextOverflow.Ellipsis,
@@ -392,177 +451,46 @@ fun ProductRow(product: Product, modifier: Modifier = Modifier) {
         },
         trailingContent = {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.spacing_small)),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = product.qty,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.tabular(),
                 )
 
-                if (product.storeId == null) {
+                /*if (product.storeId == null) {
                     Text(
                         text = "set place",
                         color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelMedium.tabular(),
                     )
-                }
+                }*/
             }
         },
         modifier = modifier,
-        onClick = {},
+        onClick = { onClick(product) },
     )
 }
 
 private class ShoppingListParameterProvider : PreviewParameterProvider<ShoppingListUiState> {
-    val store = Store(
-        id = "",
-        name = "",
-        color = StoreColor.entries.random(),
-        pos = 0
-    )
-
-    val aisle = Aisle(
-        id = "",
-        storeId = "",
-        name = "",
-        pos = 0,
-    )
-
-    val product = Product(
-        id = "",
-        storeId = "",
-        aisleId = "",
-        name = "",
-        status = ProductStatus.ACTIVE,
-        qty = ""
-    )
-
-    val stores = listOf(
-        store.copy(id = "s:1", name = "Full store", color = StoreColor.RED, pos = 3),
-        store.copy(id = "s:2", name = "Only unassigned", color = StoreColor.BLUE, pos = 1),
-        store.copy(id = "s:3", name = "Only aisles", color = StoreColor.MAGENTA, pos = 2),
-        store.copy(id = "s:4", name = "Empty store", color = StoreColor.TEAL, pos = 4),
-    )
-
-    val aisles = listOf(
-        aisle.copy(id = "s:1.a:1", storeId = "s:1", name = "Aisle 1", pos = 2),
-        aisle.copy(id = "s:1.a:2", storeId = "s:1", name = "Aisle 2", pos = 1),
-        aisle.copy(id = "s:1.a:3", storeId = "s:1", name = "Empty aisle", pos = 3),
-        aisle.copy(id = "s:3.a:1", storeId = "s:3", name = "Aisle 1", pos = 1),
-        aisle.copy(id = "s:3.a:2", storeId = "s:3", name = "Empty aisle", pos = 2),
-    )
-
-    val products = listOf(
-        product.copy(
-            id = "s:-.a:-.p:1",
-            storeId = null,
-            aisleId = null,
-            name = "Banana",
-            status = ProductStatus.ACTIVE,
-            qty = ""
-        ),
-        product.copy(
-            id = "s:-.a:-.p:2",
-            storeId = null,
-            aisleId = null,
-            name = "Milk",
-            status = ProductStatus.ACTIVE,
-            qty = "5"
-        ),
-        product.copy(
-            id = "s:-.a:-.p:3",
-            storeId = null,
-            aisleId = null,
-            name = "Whole grain sourdough bread with sunflower seeds",
-            status = ProductStatus.ACTIVE,
-            qty = "500g"
-        ),
-        product.copy(
-            id = "s:1.a:1.p:1",
-            storeId = "s:1",
-            aisleId = "s:1.a:1",
-            name = "Apples",
-            status = ProductStatus.ACTIVE,
-            qty = "1.5 kg"
-        ),
-        product.copy(
-            id = "s:1.a:1.p:2",
-            storeId = "s:1",
-            aisleId = "s:1.a:1",
-            name = "Pears",
-            status = ProductStatus.ACTIVE,
-            qty = ""
-        ),
-        product.copy(
-            id = "s:1.a:2.p:1",
-            storeId = "s:1",
-            aisleId = "s:1.a:2",
-            name = "Cheese",
-            status = ProductStatus.ACTIVE,
-            qty = ""
-        ),
-        product.copy(
-            id = "s:1.a:-.p:1",
-            storeId = "s:1",
-            aisleId = null,
-            name = "Eggs",
-            status = ProductStatus.ACTIVE,
-            qty = "10"
-        ),
-        product.copy(
-            id = "s:2.a:-.p:1",
-            storeId = "s:2",
-            aisleId = null,
-            name = "Batteries",
-            status = ProductStatus.ACTIVE,
-            qty = ""
-        ),
-        product.copy(
-            id = "s:2.a:-.p:2",
-            storeId = "s:2",
-            aisleId = null,
-            name = "Light bulb",
-            status = ProductStatus.ACTIVE,
-            qty = ""
-        ),
-        product.copy(
-            id = "s:3.a:1.p:1",
-            storeId = "s:3",
-            aisleId = "s:3.a:1",
-            name = "Pasta",
-            status = ProductStatus.ACTIVE,
-            qty = ""
-        ),
+    val tree = buildProductTree(
+        stores = PreviewData.stores,
+        aisles = PreviewData.aisles,
+        products = PreviewData.products,
     )
 
     override val values: Sequence<ShoppingListUiState> = sequenceOf(
         ShoppingListUiState(isLoading = true),
         ShoppingListUiState(isLoading = false, tree = ProductTree(emptyList(), emptyList())),
-        ShoppingListUiState(
-            isLoading = false,
-            mode= ListMode.EDIT,
-            tree = buildProductTree(
-                stores = stores,
-                aisles = aisles,
-                products = products,
-            ),
-        ),
-        ShoppingListUiState(
-            isLoading = false,
-            mode = ListMode.SHOPPING,
-            tree = buildProductTree(
-                stores = stores,
-                aisles = aisles,
-                products = products,
-            ),
-        ),
+        ShoppingListUiState(isLoading = false, mode = ListMode.EDIT, tree = tree),
+        ShoppingListUiState(isLoading = false, mode = ListMode.SHOPPING, tree = tree),
     )
 
-    override fun getDisplayName(index: Int): String? {
-        return listOf("Loading", "Empty", "Edit", "Shopping").getOrNull(index)?.let { "${index + 1}: $it" }
-    }
+    override fun getDisplayName(index: Int): String? = listOf("Loading", "Empty", "Edit", "Shopping")
+        .getOrNull(index)
+        ?.let { "${index + 1}: $it" }
 }
 
 @Preview
@@ -573,11 +501,13 @@ private fun ShoppingListScreenPreview(
     AislingTheme {
         ShoppingListScreen(
             state = state,
+            snackBarHostState = SnackbarHostState(),
             productNameState = TextFieldState(),
             onModeChange = {},
-            onMoreClick = {},
-            onOpenHistory = {},
+            onShowMore = {},
+            onShowHistory = {},
             onAddProduct = {},
+            onProductClick = {},
             onStoreCollapsedChange = { _, _ -> },
             onAisleCollapsedChange = { _, _ -> },
         )

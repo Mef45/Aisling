@@ -1,53 +1,59 @@
 package io.github.mef45.aisling.data.repository
 
 import io.github.mef45.aisling.data.local.dao.StoreDao
+import io.github.mef45.aisling.data.local.dao.TotalsRow
 import io.github.mef45.aisling.data.local.entity.StoreEntity
 import io.github.mef45.aisling.data.local.toEntity
 import io.github.mef45.aisling.data.local.toExternal
 import io.github.mef45.aisling.model.Store
 import io.github.mef45.aisling.model.StoreColor
 import io.github.mef45.aisling.model.StoreSummary
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import io.github.mef45.aisling.model.Totals
 import javax.inject.Inject
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 interface StoreRepository {
     fun getStoresStream(): Flow<List<Store>>
 
-    fun getStoreStream(storeId: String): Flow<Store?>
+    fun getStoreStream(id: String): Flow<Store?>
 
     fun getStoreSummariesStream(): Flow<List<StoreSummary>>
 
+    fun getStoreSummaryStream(id: String): Flow<StoreSummary?>
+
+    fun getTotals(): Flow<Totals?>
+
+    suspend fun findById(id: String): Store?
+
     suspend fun createStore(name: String, color: StoreColor): String
 
-    suspend fun updateStore(store: Store): String
+    suspend fun updateStore(store: Store)
 
-    suspend fun deleteStore(store: Store)
+    suspend fun delete(ids: Set<String>)
+
+    suspend fun restore(ids: Set<String>)
+
+    suspend fun purge(ids: Set<String>)
 }
 
-class DefaultStoreRepository @Inject constructor(
-    private val storeDao: StoreDao,
-) : StoreRepository {
-    override fun getStoresStream(): Flow<List<Store>> {
-        return storeDao.observeAll().map { it.map(StoreEntity::toExternal) }
-    }
+class DefaultStoreRepository @Inject constructor(private val storeDao: StoreDao) : StoreRepository {
+    override fun getStoresStream(): Flow<List<Store>> = storeDao.observeAll().map { it.map(StoreEntity::toExternal) }
 
-    override fun getStoreStream(storeId: String): Flow<Store?> {
-        return storeDao.observeById(storeId = storeId).map { it?.toExternal() }
-    }
+    override fun getStoreStream(id: String): Flow<Store?> =
+        storeDao.observeById(id).distinctUntilChanged().map { it?.toExternal() }
 
-    override fun getStoreSummariesStream(): Flow<List<StoreSummary>> {
-        return storeDao.observeStoreSummaries().map { rows ->
-            rows.map {
-                StoreSummary(
-                    store = it.store.toExternal(),
-                    aisleCount = it.aisleCount,
-                    productCount = it.productCount
-                )
-            }
-        }
-    }
+    override fun getStoreSummariesStream(): Flow<List<StoreSummary>> =
+        storeDao.observeStoreSummaries().distinctUntilChanged().map { rows -> rows.map { it.toExternal() } }
+
+    override fun getStoreSummaryStream(id: String): Flow<StoreSummary?> =
+        storeDao.observeStoreSummary(id).distinctUntilChanged().map { row -> row?.toExternal() }
+
+    override fun getTotals(): Flow<Totals> = storeDao.observeTotals().distinctUntilChanged().map(TotalsRow::toExternal)
+
+    override suspend fun findById(id: String): Store? = storeDao.findById(id)?.toExternal()
 
     override suspend fun createStore(name: String, color: StoreColor): String {
         val trimmedName = name.trim()
@@ -55,11 +61,13 @@ class DefaultStoreRepository @Inject constructor(
         val store = storeDao
             .findByName(trimmedName)
             ?.toExternal()
+            ?.copy(deletedAt = null)
             ?: Store(
                 id = Uuid.generateV7().toString(),
                 name = trimmedName,
                 color = color,
                 pos = storeDao.findNextPos(),
+                deletedAt = null,
             )
 
         storeDao.upsert(store.toEntity())
@@ -67,13 +75,15 @@ class DefaultStoreRepository @Inject constructor(
         return store.id
     }
 
-    override suspend fun updateStore(store: Store): String {
-        storeDao.upsert(store.toEntity())
+    override suspend fun updateStore(store: Store) {
+        val updated = storeDao.update(store.toEntity())
 
-        return store.id
+        if (updated == 0) throw Exception("store (id ${store.id}) not found")
     }
 
-    override suspend fun deleteStore(store: Store) {
-        storeDao.delete(store.toEntity())
-    }
+    override suspend fun delete(ids: Set<String>) = storeDao.delete(ids)
+
+    override suspend fun restore(ids: Set<String>) = storeDao.restore(ids)
+
+    override suspend fun purge(ids: Set<String>) = storeDao.purge(ids)
 }
