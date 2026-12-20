@@ -41,6 +41,7 @@ import io.github.mef45.aisling.ui.components.AppTextField
 import io.github.mef45.aisling.ui.components.Chip
 import io.github.mef45.aisling.ui.components.ColorSwatch
 import io.github.mef45.aisling.ui.components.ConfirmDialog
+import io.github.mef45.aisling.ui.components.InlineRow
 import io.github.mef45.aisling.ui.components.LabeledSection
 import io.github.mef45.aisling.ui.preview.PreviewData
 import io.github.mef45.aisling.ui.theme.AislingTheme
@@ -121,7 +122,7 @@ private fun SheetContent(
 
         val (product, stores, aisles) = state
 
-        Row(horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.spacing_small))) {
+        InlineRow {
             LabeledSection(
                 title = "Name",
                 modifier = Modifier.weight(3f),
@@ -240,7 +241,7 @@ private class SheetContentParameterProvider : PreviewParameterProvider<ProductEd
             aisles = PreviewData.aisles,
         ),
         ProductEditorUiState(
-            product = ProductDraft(PreviewData.products.first().copy(storeId = "s:2", aisleId = "s:3.a:1")),
+            product = ProductDraft(PreviewData.products.first().copy(storeId = "s:2", aisleId = "a:3")),
             stores = PreviewData.stores,
             aisles = PreviewData.aisles,
         ),

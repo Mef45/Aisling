@@ -66,6 +66,7 @@ private fun SettingsScreen(
 @Composable
 private fun SettingsContent(state: SettingsUiState.Success) {
     Column(
+        verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.spacing_small)),
         modifier = Modifier.padding(vertical = dimensionResource(R.dimen.spacing_small)),
     ) {
         Section(

@@ -120,6 +120,13 @@ class ProductEditorViewModel @Inject constructor(
         }
     }
 
+    fun unarchive(id: String) {
+        viewModelScope.launch {
+            productRepository.updateStatus(setOf(id), ProductStatus.ACTIVE)
+            close()
+        }
+    }
+
     fun delete(id: String) {
         viewModelScope.launch {
             productRepository.delete(setOf(id))

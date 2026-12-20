@@ -8,6 +8,7 @@ import androidx.compose.animation.slideIn
 import androidx.compose.animation.slideOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,8 +37,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,6 +65,7 @@ import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.result.LocalResultEventBus
+import androidx.navigation3.runtime.result.ResultEventBus
 import io.github.mef45.aisling.R
 import io.github.mef45.aisling.model.DeletedStoreMeta
 import io.github.mef45.aisling.model.StoreColor
@@ -409,15 +412,19 @@ private fun StoreColorSelector(
     onColorSelect: (color: StoreColor) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier = modifier.selectableGroup()) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.spacing_xsmall)),
+        modifier = modifier
+            .selectableGroup()
+            .horizontalScroll(rememberScrollState()),
+    ) {
         StoreColor.entries.forEach { color ->
             val isSelected = color == selectedColor
 
             Box(
                 modifier = Modifier
-                    .minimumInteractiveComponentSize()
                     .clip(shape = RoundedCornerShape(6.dp))
-                    .size(32.dp)
+                    .size(48.dp)
                     .selectable(
                         selected = isSelected,
                         role = Role.RadioButton,
@@ -426,11 +433,12 @@ private fun StoreColorSelector(
                     .border(
                         width = if (isSelected) 2.dp else 0.dp,
                         color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(8.dp),
                     )
+                    .padding(dimensionResource(R.dimen.spacing_xsmall))
                     .background(
                         color = color.toColor(),
-                        shape = RoundedCornerShape(2.dp),
+                        shape = RoundedCornerShape(4.dp),
                     )
                     .semantics { contentDescription = color.name },
             )
@@ -468,17 +476,19 @@ private class StoreParameterProvider : PreviewParameterProvider<StoreUiState> {
 @Composable
 private fun StoreScreenPreview(@PreviewParameter(StoreParameterProvider::class) state: StoreUiState) {
     AislingTheme {
-        StoreScreen(
-            state = state,
-            aisleNameState = TextFieldState(),
-            onAddAisle = {},
-            onStoreNameChange = {},
-            onStoreColorChange = {},
-            onAisleNameChange = { _, _ -> },
-            onDeleteStore = { "" },
-            onDeleteAisle = {},
-            onSave = {},
-            onBack = {},
-        )
+        CompositionLocalProvider(LocalResultEventBus provides ResultEventBus()) {
+            StoreScreen(
+                state = state,
+                aisleNameState = TextFieldState(),
+                onAddAisle = {},
+                onStoreNameChange = {},
+                onStoreColorChange = {},
+                onAisleNameChange = { _, _ -> },
+                onDeleteStore = { "" },
+                onDeleteAisle = {},
+                onSave = {},
+                onBack = {},
+            )
+        }
     }
 }

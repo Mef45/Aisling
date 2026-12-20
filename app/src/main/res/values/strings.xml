@@ -15,6 +15,7 @@
     <string name="empty_history">No history yet</string>
     <string name="no_store_header">No store</string>
     <string name="no_aisle_header">No aisle</string>
+    <string name="cart_header">In Cart</string>
     <string name="empty_stores">No stores yet</string>
     <string name="from_history">From history</string>
     <string name="stores">Stores</string>
@@ -42,4 +43,5 @@
     <string name="history_item_delete_confirmation_title">Delete from history?</string>
     <string name="history_item_delete_confirmation_desc">The selected entries will be deleted from your history.</string>
     <string name="history_item_deleted_message">Deleted from history</string>
+    <string name="item_removed_message">Removed \"%1$s\"</string>
 </resources>

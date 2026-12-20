@@ -1,11 +1,9 @@
 package io.github.mef45.aisling.feature.stores
 
 import android.util.Log
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,10 +20,10 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.dimensionResource
@@ -38,7 +36,9 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.result.LocalResultEventBus
 import androidx.navigation3.runtime.result.ResultEffect
+import androidx.navigation3.runtime.result.ResultEventBus
 import io.github.mef45.aisling.R
 import io.github.mef45.aisling.model.DeletedStoreMeta
 import io.github.mef45.aisling.model.StoreSummary
@@ -48,6 +48,7 @@ import io.github.mef45.aisling.ui.components.AppTopBar
 import io.github.mef45.aisling.ui.components.BottomActionBar
 import io.github.mef45.aisling.ui.components.ColorSwatch
 import io.github.mef45.aisling.ui.components.EmptyState
+import io.github.mef45.aisling.ui.components.InlineRow
 import io.github.mef45.aisling.ui.preview.PreviewData
 import io.github.mef45.aisling.ui.theme.AislingTheme
 import io.github.mef45.aisling.ui.theme.tabular
@@ -184,9 +185,8 @@ private fun StoresContent(
                     )
                 },
                 content = {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.spacing_medium)),
-                        verticalAlignment = Alignment.CenterVertically,
+                    InlineRow(
+                        gap = dimensionResource(R.dimen.spacing_medium),
                         modifier = Modifier.padding(horizontal = dimensionResource(R.dimen.spacing_small)),
                     ) {
                         ColorSwatch(color = storeSummary.store.color.toColor())
@@ -194,14 +194,12 @@ private fun StoresContent(
                         Column {
                             Text(
                                 text = storeSummary.store.name,
+                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.bodyLarge,
                             )
 
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.spacing_small)),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
+                            InlineRow {
                                 Text(
                                     text = pluralStringResource(
                                         R.plurals.aisles_count,
@@ -282,14 +280,16 @@ private class StoresScreenParameterProvider : PreviewParameterProvider<StoresUiS
 @Composable
 fun StoresScreenPreview(@PreviewParameter(StoresScreenParameterProvider::class) state: StoresUiState) {
     AislingTheme {
-        StoresScreen(
-            state = state,
-            storeNameState = TextFieldState(),
-            onBack = {},
-            onOpenStore = {},
-            onAddStore = {},
-            onRestoreStore = {},
-            onPurgeStore = {},
-        )
+        CompositionLocalProvider(LocalResultEventBus provides ResultEventBus()) {
+            StoresScreen(
+                state = state,
+                storeNameState = TextFieldState(),
+                onBack = {},
+                onOpenStore = {},
+                onAddStore = {},
+                onRestoreStore = {},
+                onPurgeStore = {},
+            )
+        }
     }
 }

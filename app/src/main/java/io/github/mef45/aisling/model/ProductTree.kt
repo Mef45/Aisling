@@ -1,30 +1,29 @@
 package io.github.mef45.aisling.model
 
-data class ProductTree(
-    val unassigned: List<Product>,
-    val stores: List<StoreNode>,
-) {
-    val isEmpty: Boolean get() = unassigned.isEmpty() && stores.isEmpty()
-    val cart: List<Product> = unassigned.filter { it.status == ProductStatus.IN_CART }
+data class ProductTree(val stores: List<StoreNode>) {
+    val isEmpty: Boolean get() = stores.isEmpty()
 }
 
 data class StoreNode(
-    val store: Store,
+    val store: Store?,
     val aisles: List<AisleNode>,
-    val unassigned: List<Product>,
 ) {
-    val total: Int = aisles.sumOf { it.total } + unassigned.size
-    val left: Int = aisles.sumOf { it.left } + unassigned.count { it.status == ProductStatus.ACTIVE }
-    val cart: List<Product> = (aisles.flatMap { it.products } + unassigned)
-        .filter { it.status == ProductStatus.IN_CART }
+    val total: Int = aisles.sumOf { it.total }
+    val left: Int = aisles.sumOf { it.left }
+    val done: Int = aisles.sumOf { it.done }
+
+    val cart: List<Product> = aisles.flatMap { it.products }.filter { it.isInCart }
 }
 
 data class AisleNode(
-    val aisle: Aisle,
+    val aisle: Aisle?,
     val products: List<Product>,
 ) {
     val total: Int = products.size
-    val left: Int = products.count { it.status == ProductStatus.ACTIVE }
+    val left: Int = products.left
+    val done: Int = products.done
+
+    val active: List<Product> = products.filter { !it.isInCart }
 }
 
 fun buildProductTree(
@@ -36,6 +35,15 @@ fun buildProductTree(
     val aislesByStore = aisles.groupBy { it.storeId }
 
     val storeNodes = buildList {
+        productsByStore[null]?.let {
+            add(
+                StoreNode(
+                    store = null,
+                    aisles = listOf(AisleNode(aisle = null, products = it)),
+                ),
+            )
+        }
+
         for (store in stores.sortedBy { it.pos }) {
             val storeProducts = productsByStore[store.id] ?: continue
             val aisleProducts = storeProducts.groupBy { it.aisleId }
@@ -49,22 +57,15 @@ fun buildProductTree(
                         for (aisle in aisles.sortedBy { it.pos }) {
                             val products = aisleProducts[aisle.id] ?: continue
 
-                            add(
-                                AisleNode(
-                                    aisle = aisle,
-                                    products = products,
-                                ),
-                            )
+                            add(AisleNode(aisle = aisle, products = products))
                         }
+
+                        aisleProducts[null]?.let { add(AisleNode(aisle = null, products = it)) }
                     },
-                    unassigned = aisleProducts[null].orEmpty(),
                 ),
             )
         }
     }
 
-    return ProductTree(
-        unassigned = productsByStore[null].orEmpty(),
-        stores = storeNodes,
-    )
+    return ProductTree(stores = storeNodes)
 }

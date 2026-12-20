@@ -20,8 +20,8 @@ import kotlinx.coroutines.launch
 
 data class HistoryUiState(
     val isLoading: Boolean = true,
-    val tree: ProductTree = ProductTree(emptyList(), emptyList()),
-    val selected: Set<String> = emptySet(),
+    val tree: ProductTree = ProductTree(emptyList()),
+    val checked: Set<String> = emptySet(),
     val productIds: Set<String> = emptySet(),
 ) {
     val isEmpty: Boolean get() = !isLoading && tree.isEmpty
@@ -47,7 +47,7 @@ class HistoryViewModel @Inject constructor(
         HistoryUiState(
             isLoading = false,
             tree = buildProductTree(stores, aisles, products),
-            selected = selected intersect productIds,
+            checked = selected intersect productIds,
             productIds = productIds,
         )
     }.stateIn(
@@ -56,7 +56,7 @@ class HistoryViewModel @Inject constructor(
         HistoryUiState(),
     )
 
-    fun onCheckedChange(id: String) {
+    fun selectProduct(id: String) {
         selected.update { if (id in it) it - id else it + id }
     }
 
@@ -65,7 +65,7 @@ class HistoryViewModel @Inject constructor(
     }
 
     fun restoreSelected() {
-        val ids = uiState.value.selected
+        val ids = uiState.value.checked
 
         if (ids.isEmpty()) return
 
@@ -77,7 +77,7 @@ class HistoryViewModel @Inject constructor(
     }
 
     fun deleteSelected(): Set<String>? {
-        val ids = uiState.value.selected
+        val ids = uiState.value.checked
 
         if (ids.isEmpty()) return null
 

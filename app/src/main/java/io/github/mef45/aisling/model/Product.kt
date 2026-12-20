@@ -8,4 +8,9 @@ data class Product(
     val status: ProductStatus,
     val qty: String,
     val deletedAt: Long?,
-)
+) {
+    val isInCart: Boolean get() = status == ProductStatus.IN_CART
+}
+
+val List<Product>.left: Int get() = count { !it.isInCart }
+val List<Product>.done: Int get() = count { it.isInCart }

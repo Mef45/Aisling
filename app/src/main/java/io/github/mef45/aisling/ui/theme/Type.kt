@@ -6,6 +6,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import io.github.mef45.aisling.R
 
 private val default = Typography()
@@ -61,3 +62,4 @@ val Typography = Typography(
 )
 
 fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = "tnum")
+fun TextStyle.strikethrough(): TextStyle = copy(textDecoration = TextDecoration.LineThrough)

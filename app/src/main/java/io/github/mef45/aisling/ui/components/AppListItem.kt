@@ -1,6 +1,5 @@
 package io.github.mef45.aisling.ui.components
 
-import android.graphics.pdf.models.ListItem
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
