@@ -47,13 +47,14 @@ class ShoppingListViewModel @Inject constructor(
 
     val uiState: StateFlow<ShoppingListUiState> = combine(
         tree,
-        settingsRepository.settings,
-    ) { tree, settings ->
+        settingsRepository.listMode,
+        settingsRepository.collapsedIds,
+    ) { tree, mode, collapsedIds ->
         ShoppingListUiState(
             isLoading = false,
-            mode = settings.listMode,
+            mode = mode,
             tree = tree,
-            collapsedIds = settings.collapsedIds,
+            collapsedIds = collapsedIds,
         )
     }.stateIn(
         viewModelScope,

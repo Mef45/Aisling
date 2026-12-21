@@ -11,8 +11,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
-val Context.settingsDatStore: DataStore<Preferences> by preferencesDataStore(
-    name = "io.github.mef45.aisling.settings"
+val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "io.github.mef45.aisling.settings",
 )
 
 @Module
@@ -20,7 +20,6 @@ val Context.settingsDatStore: DataStore<Preferences> by preferencesDataStore(
 class DataStoreModule {
     @Provides
     @Singleton
-    fun provideSettingsDataStore(@ApplicationContext appContext: Context): DataStore<Preferences> {
-        return appContext.settingsDatStore
-    }
+    fun provideSettingsDataStore(@ApplicationContext appContext: Context): DataStore<Preferences> =
+        appContext.settingsDataStore
 }
