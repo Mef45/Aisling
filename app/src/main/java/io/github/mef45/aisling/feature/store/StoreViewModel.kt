@@ -2,6 +2,9 @@ package io.github.mef45.aisling.feature.store
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.assisted.Assisted
@@ -13,17 +16,24 @@ import io.github.mef45.aisling.data.repository.StoreRepository
 import io.github.mef45.aisling.model.Aisle
 import io.github.mef45.aisling.model.Store
 import io.github.mef45.aisling.model.StoreColor
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+data class AisleItem(
+    val aisle: Aisle,
+    val state: TextFieldState,
+)
+
 sealed interface StoreUiState {
+    val title: String get() = ""
+
     data object Loading : StoreUiState
 
     data object NotFound : StoreUiState
@@ -32,11 +42,11 @@ sealed interface StoreUiState {
 
     data class Success(
         val store: Store,
-        val aisles: List<Aisle>,
-        val title: String,
+        val aisles: List<AisleItem>,
         val productCount: Int,
-        val isValid: Boolean,
-    ) : StoreUiState
+    ) : StoreUiState {
+        override val title: String = store.name
+    }
 }
 
 @HiltViewModel(assistedFactory = StoreViewModel.Factory::class)
@@ -50,46 +60,41 @@ class StoreViewModel @AssistedInject constructor(
         fun create(storeId: String): StoreViewModel
     }
 
-    private val storeStream = storeRepository.getStoreSummaryStream(id = storeId)
-    private val aislesStream = aisleRepository.getAislesStream(storeId = storeId)
+    private val storeFlow = storeRepository.getStoreSummaryStream(id = storeId)
+    private val aislesFlow = aisleRepository.getAislesStream(storeId = storeId)
 
-    private val draftStore = MutableStateFlow<Store?>(null)
-    private val draftAisles = MutableStateFlow<List<Aisle>?>(null)
+    private val aisleNameStates = mutableStateMapOf<String, TextFieldState>()
 
-    val aisleNameState = TextFieldState()
+    val storeNameState = TextFieldState()
+    val newAisleNameState = TextFieldState()
 
     init {
         viewModelScope.launch {
-            draftStore.value = storeStream.first()?.store
-            draftAisles.value = aislesStream.first()
+            val summary = storeFlow.filterNotNull().first()
+
+            storeNameState.setTextAndPlaceCursorAtEnd(summary.store.name)
+
+            snapshotFlow { storeNameState.text.toString().trim() }
+                .drop(1)
+                .filter { it.isNotEmpty() }
+                .collect { storeRepository.rename(id = storeId, name = it) }
         }
     }
 
     val uiState: StateFlow<StoreUiState> = combine(
-        storeStream,
-        draftStore,
-        aislesStream,
-        draftAisles,
-    ) { savedStore, editedStore, savedAisles, editedAisles ->
+        storeFlow,
+        aislesFlow,
+    ) { summary, aisles ->
         when {
-            editedStore == null || editedAisles == null -> StoreUiState.Loading
+            summary == null -> StoreUiState.NotFound
 
-            savedStore == null -> StoreUiState.NotFound
+            summary.store.deletedAt != null -> StoreUiState.Deleted
 
-            savedStore.store.deletedAt != null -> StoreUiState.Deleted
-
-            else -> {
-                val isDirty = editedStore != savedStore.store || editedAisles != savedAisles
-                val isValid = editedStore.name.isNotBlank() && editedAisles.all { it.name.isNotBlank() }
-
-                StoreUiState.Success(
-                    store = editedStore,
-                    aisles = editedAisles,
-                    title = savedStore.store.name,
-                    productCount = savedStore.productCount,
-                    isValid = isDirty && isValid,
-                )
-            }
+            else -> StoreUiState.Success(
+                store = summary.store,
+                aisles = aisles.map { AisleItem(it, stateOf(it)) },
+                productCount = summary.productCount,
+            )
         }
     }.stateIn(
         viewModelScope,
@@ -97,87 +102,51 @@ class StoreViewModel @AssistedInject constructor(
         StoreUiState.Loading,
     )
 
-    fun onStoreNameChange(name: String) {
-        draftStore.update { it?.copy(name = name) }
-    }
-
-    fun onStoreColorChange(color: StoreColor) {
-        draftStore.update { it?.copy(color = color) }
-    }
-
-    fun onAisleNameChange(
-        aisleId: String,
-        name: String,
-    ) {
-        draftAisles.update { list ->
-            list?.map {
-                if (it.id == aisleId) {
-                    it.copy(name = name)
-                } else {
-                    it
-                }
-            }
-        }
-    }
-
-    fun addAisle() {
-        val name = aisleNameState.text.toString().trim()
-
-        if (name.isEmpty()) return
-
-        aisleNameState.clearText()
-
+    fun changeStoreColor(color: StoreColor) {
         viewModelScope.launch {
-            val id = aisleRepository.createAisle(name, storeId)
-
-            val aisle = aislesStream.mapNotNull { list -> list.find { it.id == id } }.first()
-
-            draftAisles.update { list ->
-                list?.let { aisles ->
-                    if (aisles.any { it.id == id }) {
-                        aisles
-                    } else {
-                        aisles + aisle.copy(pos = aisles.size + 1)
-                    }
-                }
-            }
+            storeRepository.setColor(id = storeId, color = color)
         }
     }
 
-    fun deleteAisle(aisleId: String) {
-        draftAisles.update { list ->
-            list?.filterNot { it.id == aisleId }
-                ?.mapIndexed { index, aisle -> aisle.copy(pos = index + 1) }
-        }
-    }
-
-    fun save() {
-        val store = draftStore.value ?: return
-        val aisles = draftAisles.value ?: return
-
-        viewModelScope.launch {
-            val savedStore = storeStream.first()
-            val savedAisles = aislesStream.first()
-
-            if (store != savedStore) {
-                storeRepository.updateStore(store)
-            }
-
-            val keptAisleIds = aisles.map { it.id }.toSet()
-
-            savedAisles.filter { it.id !in keptAisleIds }
-                .forEach { aisleRepository.deleteAisle(it) }
-
-            aisles.filter { it !in savedAisles }
-                .forEach { aisle -> aisleRepository.updateAisle(aisle) }
-        }
-    }
-
-    fun delete(id: String): String {
+    fun deleteStore(id: String): String {
         viewModelScope.launch {
             storeRepository.delete(setOf(id))
         }
 
         return id
+    }
+
+    fun addAisle() {
+        val name = newAisleNameState.text.toString().trim()
+
+        if (name.isEmpty()) return
+
+        newAisleNameState.clearText()
+
+        viewModelScope.launch {
+            aisleRepository.create(name, storeId)
+        }
+    }
+
+    fun deleteAisle(id: String) {
+        viewModelScope.launch {
+            val remaining = aislesFlow.first().filter { it.id != id }
+            aisleRepository.purge(setOf(id))
+
+            remaining.forEachIndexed { index, aisle ->
+                aisleRepository.setPosition(aisle.id, aisle.pos, index + 1)
+            }
+        }
+    }
+
+    private fun stateOf(aisle: Aisle) = aisleNameStates.getOrPut(aisle.id) {
+        TextFieldState(aisle.name).apply {
+            viewModelScope.launch {
+                snapshotFlow { text.toString().trim() }
+                    .drop(1)
+                    .filter { it.isNotEmpty() }
+                    .collect { aisleRepository.rename(aisle.id, it) }
+            }
+        }
     }
 }

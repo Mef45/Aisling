@@ -28,6 +28,9 @@ interface ProductDao {
     @Query("UPDATE product SET status = :status WHERE id IN (:ids)")
     suspend fun updateStatus(ids: Set<String>, status: ProductStatus): Int
 
+    @Query("UPDATE product SET status = :to WHERE status = :from AND deleted_at IS NULL")
+    suspend fun replaceStatus(from: ProductStatus, to: ProductStatus)
+
     @Upsert
     suspend fun upsert(product: ProductEntity)
 

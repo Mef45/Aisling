@@ -18,19 +18,19 @@ import io.github.mef45.aisling.ui.preview.PreviewContainer
 fun AppListItem(
     modifier: Modifier = Modifier,
     leadingContent: (@Composable () -> Unit)? = null,
-    content: @Composable () -> Unit,
     trailingContent: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit,
 ) {
     ListItem(leadingContent = leadingContent, content = content, trailingContent = trailingContent, modifier = modifier)
 }
 
 @Composable
 fun AppListItem(
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
     leadingContent: (@Composable () -> Unit)? = null,
-    content: @Composable () -> Unit,
     trailingContent: (@Composable () -> Unit)? = null,
-    onClick: () -> Unit,
+    content: @Composable () -> Unit,
 ) {
     ListItem(
         leadingContent = leadingContent,
@@ -65,17 +65,17 @@ private fun AppListItemPreview() {
                 content = { Text(text = "List Item") },
             )
 
-            AppListItem(content = { Text(text = "List Item") }, onClick = {})
+            AppListItem(onClick = {}, content = { Text(text = "List Item") })
 
             AppListItem(
-                content = { Text(text = "List Item") },
+                onClick = {},
                 trailingContent = {
                     Icon(
                         painter = painterResource(R.drawable.close),
                         contentDescription = null,
                     )
                 },
-                onClick = {},
+                content = { Text(text = "List Item") },
             )
         }
     }

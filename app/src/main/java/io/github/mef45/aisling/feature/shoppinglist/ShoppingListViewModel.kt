@@ -9,11 +9,12 @@ import io.github.mef45.aisling.data.repository.AisleRepository
 import io.github.mef45.aisling.data.repository.ProductRepository
 import io.github.mef45.aisling.data.repository.SettingsRepository
 import io.github.mef45.aisling.data.repository.StoreRepository
+import io.github.mef45.aisling.model.ListItem
 import io.github.mef45.aisling.model.ListMode
 import io.github.mef45.aisling.model.Product
 import io.github.mef45.aisling.model.ProductStatus
-import io.github.mef45.aisling.model.ProductTree
 import io.github.mef45.aisling.model.buildProductTree
+import io.github.mef45.aisling.model.toListItems
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -22,12 +23,16 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class ShoppingListUiState(
-    val isLoading: Boolean = true,
     val mode: ListMode = ListMode.EDIT,
-    val tree: ProductTree = ProductTree(emptyList()),
-    val collapsedIds: Set<String> = emptySet(),
+    val content: Content = Content.Loading,
 ) {
-    val isEmpty: Boolean get() = !isLoading && tree.isEmpty
+    sealed interface Content {
+        data object Loading : Content
+
+        data object Empty : Content
+
+        data class Success(val items: List<ListItem>) : Content
+    }
 }
 
 @HiltViewModel
@@ -51,10 +56,17 @@ class ShoppingListViewModel @Inject constructor(
         settingsRepository.collapsedIds,
     ) { tree, mode, collapsedIds ->
         ShoppingListUiState(
-            isLoading = false,
             mode = mode,
-            tree = tree,
-            collapsedIds = collapsedIds,
+            content = when {
+                tree.isEmpty -> ShoppingListUiState.Content.Empty
+
+                else -> ShoppingListUiState.Content.Success(
+                    items = tree.toListItems(
+                        collapsedIds,
+                        mode == ListMode.SHOPPING,
+                    ),
+                )
+            },
         )
     }.stateIn(
         viewModelScope,
@@ -97,8 +109,6 @@ class ShoppingListViewModel @Inject constructor(
     }
 
     fun finishShopping() {
-        val ids = uiState.value.tree.stores.flatMapTo(HashSet()) { node -> node.cart.map { it.id } }
-
-        viewModelScope.launch { productRepository.updateStatus(ids, ProductStatus.ARCHIVED) }
+        viewModelScope.launch { productRepository.replaceStatus(ProductStatus.IN_CART, ProductStatus.ARCHIVED) }
     }
 }

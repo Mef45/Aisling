@@ -24,6 +24,8 @@ interface ProductRepository {
 
     suspend fun updateStatus(ids: Set<String>, status: ProductStatus): Int
 
+    suspend fun replaceStatus(from: ProductStatus, to: ProductStatus)
+
     suspend fun delete(ids: Set<String>)
 
     suspend fun restore(ids: Set<String>)
@@ -70,6 +72,8 @@ class DefaultProductRepository @Inject constructor(private val productDao: Produ
     }
 
     override suspend fun updateStatus(ids: Set<String>, status: ProductStatus) = productDao.updateStatus(ids, status)
+
+    override suspend fun replaceStatus(from: ProductStatus, to: ProductStatus) = productDao.replaceStatus(from, to)
 
     override suspend fun delete(ids: Set<String>) = productDao.delete(ids)
 

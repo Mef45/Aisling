@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -30,27 +29,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
-import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.mef45.aisling.R
+import io.github.mef45.aisling.model.ListItem
 import io.github.mef45.aisling.model.ProductStatus
-import io.github.mef45.aisling.model.ProductTree
 import io.github.mef45.aisling.model.StoreColor
 import io.github.mef45.aisling.model.buildProductTree
-import io.github.mef45.aisling.ui.components.AppListItem
+import io.github.mef45.aisling.model.toListItems
+import io.github.mef45.aisling.ui.components.AisleHeader
 import io.github.mef45.aisling.ui.components.AppTopBar
 import io.github.mef45.aisling.ui.components.BottomActionBar
-import io.github.mef45.aisling.ui.components.ColorSwatch
 import io.github.mef45.aisling.ui.components.ConfirmDialog
 import io.github.mef45.aisling.ui.components.EmptyState
+import io.github.mef45.aisling.ui.components.ProductRow
+import io.github.mef45.aisling.ui.components.StoreHeader
+import io.github.mef45.aisling.ui.preview.NamedPreviewParameterProvider
 import io.github.mef45.aisling.ui.preview.PreviewData
 import io.github.mef45.aisling.ui.theme.AislingTheme
-import io.github.mef45.aisling.ui.theme.tabular
 import io.github.mef45.aisling.ui.theme.toColor
 import kotlinx.coroutines.launch
 
@@ -65,7 +64,7 @@ fun HistoryRoute(
         state = state,
         onBack = onBack,
         onSelectProduct = viewModel::selectProduct,
-        onSelectAll = viewModel::selectAll,
+        onToggleSelectAll = viewModel::toggleSelectAll,
         onDeleteSelected = viewModel::deleteSelected,
         onRestoreSelected = viewModel::restoreSelected,
         onPurgeDeleted = viewModel::purgeDeleted,
@@ -78,7 +77,7 @@ fun HistoryScreen(
     state: HistoryUiState,
     onBack: () -> Unit,
     onSelectProduct: (id: String) -> Unit,
-    onSelectAll: () -> Unit,
+    onToggleSelectAll: () -> Unit,
     onDeleteSelected: () -> Set<String>?,
     onRestoreSelected: () -> Unit,
     onPurgeDeleted: (ids: Set<String>) -> Unit,
@@ -97,8 +96,8 @@ fun HistoryScreen(
         topBar = { AppTopBar(title = stringResource(R.string.from_history), onBack = onBack) },
         bottomBar = {
             BottomBar(
-                enabled = state.checked.isNotEmpty(),
-                onSelectAll = onSelectAll,
+                enabled = state is HistoryUiState.Success && state.selected.isNotEmpty(),
+                onToggleSelectAll = onToggleSelectAll,
                 onDeleteSelected = { showConfirmDialog = true },
                 onRestoreSelected = onRestoreSelected,
             )
@@ -106,10 +105,10 @@ fun HistoryScreen(
         snackbarHost = { SnackbarHost(hostState = snackBarHostState) },
         modifier = modifier,
     ) { padding ->
-        when {
-            state.isLoading -> Box(modifier = Modifier.padding(padding))
+        when (state) {
+            is HistoryUiState.Loading -> Box(modifier = Modifier.padding(padding))
 
-            state.isEmpty -> EmptyState(
+            is HistoryUiState.Empty -> EmptyState(
                 iconRes = R.drawable.history,
                 messageRes = R.string.empty_history,
                 modifier = modifier
@@ -117,11 +116,10 @@ fun HistoryScreen(
                     .padding(padding),
             )
 
-            else -> HistoryContent(
-                tree = state.tree,
-                checked = state.checked,
-                contentPadding = padding,
+            is HistoryUiState.Success -> HistoryContent(
+                items = state.items,
                 onSelectProduct = onSelectProduct,
+                contentPadding = padding,
             )
         }
     }
@@ -156,7 +154,7 @@ fun HistoryScreen(
 @Composable
 private fun BottomBar(
     enabled: Boolean,
-    onSelectAll: () -> Unit,
+    onToggleSelectAll: () -> Unit,
     onDeleteSelected: () -> Unit,
     onRestoreSelected: () -> Unit,
     modifier: Modifier = Modifier,
@@ -165,7 +163,7 @@ private fun BottomBar(
         OutlinedButton(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             shape = MaterialTheme.shapes.small,
-            onClick = onSelectAll,
+            onClick = onToggleSelectAll,
         ) {
             Text(
                 text = stringResource(R.string.history_select_all),
@@ -201,107 +199,60 @@ private fun BottomBar(
 
 @Composable
 private fun HistoryContent(
-    tree: ProductTree,
-    checked: Set<String>,
+    items: List<ListItem>,
+    onSelectProduct: (String) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
-    onSelectProduct: (id: String) -> Unit,
 ) {
     LazyColumn(
         contentPadding = contentPadding,
         modifier = modifier.fillMaxSize(),
     ) {
-        for (storeNode in tree.stores) {
-            val (store, aisles) = storeNode
+        items(key = { it.id }, contentType = { it::class }, items = items) { item ->
+            when (item) {
+                is ListItem.StoreHeader -> {
+                    (val color, val name, val total) = item
 
-            val storeId = store?.id ?: "store:unassigned"
-
-            item(key = storeId, contentType = "store-header") {
-                AppListItem(
-                    leadingContent = {
-                        ColorSwatch(color = (store?.color ?: StoreColor.YELLOW).toColor())
-                    },
-                    content = {
-                        Text(
-                            text = store?.name ?: stringResource(R.string.no_store_header),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    },
-                    trailingContent = {
-                        Text(
-                            text = storeNode.total.toString(),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.labelMedium.tabular(),
-                        )
-                    },
-                )
-            }
-
-            for (aisleNode in aisles) {
-                val (aisle, products) = aisleNode
-                val aisleId = aisle?.id ?: "$storeId:aisle:unassigned"
-
-                if (store != null) {
-                    item(key = aisleId, contentType = "aisle-header") {
-                        AppListItem(
-                            leadingContent = {
-                                Text(
-                                    text = (aisle?.pos ?: "--").toString().padStart(2, '0'),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.labelMedium.tabular(),
-                                )
-                            },
-                            content = {
-                                Text(
-                                    text = (aisle?.name ?: stringResource(R.string.no_aisle_header)).uppercase(),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.labelMedium,
-                                )
-                            },
-                            trailingContent = {
-                                Text(
-                                    text = aisleNode.total.toString(),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.labelMedium.tabular(),
-                                )
-                            },
-                        )
-                    }
+                    StoreHeader(
+                        color = (color ?: StoreColor.YELLOW).toColor(),
+                        name = name ?: stringResource(R.string.no_store_header),
+                        progress = "$total",
+                        modifier = Modifier.animateItem(),
+                    )
                 }
 
-                items(
-                    key = { it.id },
-                    contentType = { "product" },
-                    items = products,
-                ) { product ->
-                    AppListItem(
-                        leadingContent = { Checkbox(checked = product.id in checked, onCheckedChange = null) },
-                        content = {
-                            Text(
-                                text = product.name,
-                                overflow = TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.bodyLarge,
-                                maxLines = 1,
-                            )
-                        },
-                        trailingContent = {
-                            Text(
-                                text = product.qty,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodyMedium.tabular(),
-                            )
-                        },
+                is ListItem.AisleHeader -> {
+                    (val pos, val name, val total) = item
+
+                    AisleHeader(
+                        position = (pos ?: "--").toString().padStart(2, '0'),
+                        name = (name ?: stringResource(R.string.no_aisle_header)).uppercase(),
+                        progress = "$total",
+                        modifier = Modifier.animateItem(),
+                    )
+                }
+
+
+                is ListItem.ProductRow -> {
+                    (val product, val checked) = item
+
+                    ProductRow(
+                        name = product.name,
+                        qty = product.qty,
+                        showCheckbox = true,
+                        checked = checked,
+                        modifier = Modifier.animateItem(),
                         onClick = { onSelectProduct(product.id) },
                     )
                 }
+
+                else -> {}
             }
         }
     }
 }
 
-private class HistoryParameterProvider : PreviewParameterProvider<HistoryUiState> {
+private class HistoryParameterProvider : NamedPreviewParameterProvider<HistoryUiState>() {
     val tree = buildProductTree(
         stores = PreviewData.stores,
         aisles = PreviewData.aisles,
@@ -309,14 +260,10 @@ private class HistoryParameterProvider : PreviewParameterProvider<HistoryUiState
     )
 
     override val values: Sequence<HistoryUiState> = sequenceOf(
-        HistoryUiState(isLoading = true),
-        HistoryUiState(isLoading = false, tree = ProductTree(emptyList())),
-        HistoryUiState(isLoading = false, tree = tree),
+        HistoryUiState.Loading,
+        HistoryUiState.Empty,
+        HistoryUiState.Success(items = tree.toListItems(emptySet())),
     )
-
-    override fun getDisplayName(index: Int): String? = listOf("Loading", "Empty", "Content")
-        .getOrNull(index)
-        ?.let { "${index + 1}: $it" }
 }
 
 @Preview
@@ -327,7 +274,7 @@ private fun HistoryScreenPreview(@PreviewParameter(HistoryParameterProvider::cla
             state = state,
             onBack = {},
             onSelectProduct = {},
-            onSelectAll = {},
+            onToggleSelectAll = {},
             onDeleteSelected = { null },
             onRestoreSelected = {},
             onPurgeDeleted = {},

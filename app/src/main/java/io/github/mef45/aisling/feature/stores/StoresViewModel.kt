@@ -42,7 +42,7 @@ class StoresViewModel @Inject constructor(private val storeRepository: StoreRepo
         storeNameState.clearText()
 
         viewModelScope.launch {
-            val id = storeRepository.createStore(name, StoreColor.entries.random())
+            val id = storeRepository.create(name, StoreColor.entries.random())
             onAdded(id)
         }
     }

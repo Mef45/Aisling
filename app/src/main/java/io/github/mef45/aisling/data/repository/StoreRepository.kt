@@ -28,9 +28,13 @@ interface StoreRepository {
 
     suspend fun findById(id: String): Store?
 
-    suspend fun createStore(name: String, color: StoreColor): String
+    suspend fun create(name: String, color: StoreColor): String
 
-    suspend fun updateStore(store: Store)
+    suspend fun update(store: Store)
+
+    suspend fun rename(id: String, name: String)
+
+    suspend fun setColor(id: String, color: StoreColor)
 
     suspend fun delete(ids: Set<String>)
 
@@ -55,7 +59,7 @@ class DefaultStoreRepository @Inject constructor(private val storeDao: StoreDao)
 
     override suspend fun findById(id: String): Store? = storeDao.findById(id)?.toExternal()
 
-    override suspend fun createStore(name: String, color: StoreColor): String {
+    override suspend fun create(name: String, color: StoreColor): String {
         val trimmedName = name.trim()
 
         val store = storeDao
@@ -75,11 +79,15 @@ class DefaultStoreRepository @Inject constructor(private val storeDao: StoreDao)
         return store.id
     }
 
-    override suspend fun updateStore(store: Store) {
+    override suspend fun update(store: Store) {
         val updated = storeDao.update(store.toEntity())
 
         if (updated == 0) throw Exception("store (id ${store.id}) not found")
     }
+
+    override suspend fun rename(id: String, name: String) = storeDao.rename(id, name)
+
+    override suspend fun setColor(id: String, color: StoreColor) = storeDao.setColor(id, color)
 
     override suspend fun delete(ids: Set<String>) = storeDao.delete(ids)
 

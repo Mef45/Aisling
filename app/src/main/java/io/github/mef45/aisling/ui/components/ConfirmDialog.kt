@@ -31,6 +31,7 @@ fun ConfirmDialog(
             Text(
                 text = text,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyLarge,
             )
         },
         confirmButton = {

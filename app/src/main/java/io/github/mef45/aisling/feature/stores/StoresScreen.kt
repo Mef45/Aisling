@@ -33,7 +33,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
-import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.result.LocalResultEventBus
@@ -49,6 +48,7 @@ import io.github.mef45.aisling.ui.components.BottomActionBar
 import io.github.mef45.aisling.ui.components.ColorSwatch
 import io.github.mef45.aisling.ui.components.EmptyState
 import io.github.mef45.aisling.ui.components.InlineRow
+import io.github.mef45.aisling.ui.preview.NamedPreviewParameterProvider
 import io.github.mef45.aisling.ui.preview.PreviewData
 import io.github.mef45.aisling.ui.theme.AislingTheme
 import io.github.mef45.aisling.ui.theme.tabular
@@ -243,7 +243,7 @@ private fun StoresContent(
     }
 }
 
-private class StoresScreenParameterProvider : PreviewParameterProvider<StoresUiState> {
+private class StoresScreenParameterProvider : NamedPreviewParameterProvider<StoresUiState>() {
     private val stores = PreviewData.stores
 
     override val values: Sequence<StoresUiState> = sequenceOf(
@@ -270,10 +270,6 @@ private class StoresScreenParameterProvider : PreviewParameterProvider<StoresUiS
             ),
         ),
     )
-
-    override fun getDisplayName(index: Int): String? = listOf("Loading", "Empty", "Content").getOrNull(index)?.let {
-        "${index + 1}: $it"
-    }
 }
 
 @Preview

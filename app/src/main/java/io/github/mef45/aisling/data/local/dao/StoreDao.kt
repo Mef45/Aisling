@@ -6,6 +6,7 @@ import androidx.room3.Query
 import androidx.room3.Update
 import androidx.room3.Upsert
 import io.github.mef45.aisling.data.local.entity.StoreEntity
+import io.github.mef45.aisling.model.StoreColor
 import kotlinx.coroutines.flow.Flow
 
 data class StoreSummaryRow(
@@ -73,6 +74,12 @@ interface StoreDao {
 
     @Update
     suspend fun update(store: StoreEntity): Int
+
+    @Query("UPDATE store SET name = :name WHERE id = :id AND deleted_at IS NULL")
+    suspend fun rename(id: String, name: String)
+
+    @Query("UPDATE store SET color = :color WHERE id = :id AND deleted_at IS NULL")
+    suspend fun setColor(id: String, color: StoreColor)
 
     @Query("UPDATE store SET deleted_at = :ms WHERE id IN (:ids) AND deleted_at IS NULL")
     suspend fun delete(ids: Set<String>, ms: Long = System.currentTimeMillis())

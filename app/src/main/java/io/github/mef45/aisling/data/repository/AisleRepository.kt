@@ -17,11 +17,19 @@ interface AisleRepository {
 
     suspend fun findById(id: String): Aisle?
 
-    suspend fun createAisle(name: String, storeId: String): String
+    suspend fun create(name: String, storeId: String): String
 
-    suspend fun updateAisle(aisle: Aisle)
+    suspend fun update(aisle: Aisle)
 
-    suspend fun deleteAisle(aisle: Aisle)
+    suspend fun setPosition(id: String, from: Int, to: Int)
+
+    suspend fun rename(id: String, name: String)
+
+    suspend fun delete(ids: Set<String>)
+
+    suspend fun restore(ids: Set<String>)
+
+    suspend fun purge(ids: Set<String>)
 }
 
 class DefaultAisleRepository @Inject constructor(private val aisleDao: AisleDao) : AisleRepository {
@@ -35,7 +43,7 @@ class DefaultAisleRepository @Inject constructor(private val aisleDao: AisleDao)
 
     override suspend fun findById(id: String): Aisle? = aisleDao.findById(id)?.toExternal()
 
-    override suspend fun createAisle(name: String, storeId: String): String {
+    override suspend fun create(name: String, storeId: String): String {
         val trimmedName = name.trim()
 
         val aisle = aisleDao.findByName(trimmedName, storeId)
@@ -54,13 +62,19 @@ class DefaultAisleRepository @Inject constructor(private val aisleDao: AisleDao)
         return aisle.id
     }
 
-    override suspend fun updateAisle(aisle: Aisle) {
+    override suspend fun update(aisle: Aisle) {
         val updated = aisleDao.update(aisle.toEntity())
 
         if (updated == 0) throw Exception("aisle (id ${aisle.id}) not found")
     }
 
-    override suspend fun deleteAisle(aisle: Aisle) {
-        aisleDao.delete(aisle.toEntity())
-    }
+    override suspend fun setPosition(id: String, from: Int, to: Int) = aisleDao.setPosition(id, from, to)
+
+    override suspend fun rename(id: String, name: String) = aisleDao.rename(id, name)
+
+    override suspend fun delete(ids: Set<String>) = aisleDao.delete(ids)
+
+    override suspend fun restore(ids: Set<String>) = aisleDao.restore(ids)
+
+    override suspend fun purge(ids: Set<String>) = aisleDao.purge(ids)
 }

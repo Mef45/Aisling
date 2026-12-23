@@ -35,7 +35,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
-import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import io.github.mef45.aisling.R
 import io.github.mef45.aisling.ui.components.AppTextField
 import io.github.mef45.aisling.ui.components.Chip
@@ -43,6 +42,7 @@ import io.github.mef45.aisling.ui.components.ColorSwatch
 import io.github.mef45.aisling.ui.components.ConfirmDialog
 import io.github.mef45.aisling.ui.components.InlineRow
 import io.github.mef45.aisling.ui.components.LabeledSection
+import io.github.mef45.aisling.ui.preview.NamedPreviewParameterProvider
 import io.github.mef45.aisling.ui.preview.PreviewData
 import io.github.mef45.aisling.ui.theme.AislingTheme
 import io.github.mef45.aisling.ui.theme.toColor
@@ -223,7 +223,15 @@ private fun SheetContent(
     }
 }
 
-private class SheetContentParameterProvider : PreviewParameterProvider<ProductEditorUiState> {
+private class SheetContentParameterProvider :
+    NamedPreviewParameterProvider<ProductEditorUiState>(
+        names = listOf(
+            "No stores",
+            "No store",
+            "Store only",
+            "Store + Aisle",
+        ),
+    ) {
     override val values: Sequence<ProductEditorUiState> = sequenceOf(
         ProductEditorUiState(
             product = ProductDraft(PreviewData.products.first()),
@@ -246,10 +254,6 @@ private class SheetContentParameterProvider : PreviewParameterProvider<ProductEd
             aisles = PreviewData.aisles,
         ),
     )
-
-    override fun getDisplayName(index: Int): String? = listOf("No stores", "No store", "Store only", "Store + Aisle")
-        .getOrNull(index)
-        ?.let { "${index + 1}: $it" }
 }
 
 @Preview

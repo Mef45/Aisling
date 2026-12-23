@@ -1,11 +1,5 @@
 package io.github.mef45.aisling.feature.store
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideIn
-import androidx.compose.animation.slideOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -26,9 +20,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,7 +36,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,8 +49,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
-import androidx.compose.ui.tooling.preview.PreviewParameterProvider
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -76,6 +65,7 @@ import io.github.mef45.aisling.ui.components.BottomActionBar
 import io.github.mef45.aisling.ui.components.ConfirmDialog
 import io.github.mef45.aisling.ui.components.EmptyState
 import io.github.mef45.aisling.ui.components.LabeledSection
+import io.github.mef45.aisling.ui.preview.NamedPreviewParameterProvider
 import io.github.mef45.aisling.ui.preview.PreviewData
 import io.github.mef45.aisling.ui.theme.AislingTheme
 import io.github.mef45.aisling.ui.theme.tabular
@@ -98,14 +88,12 @@ fun StoreRoute(
 
     StoreScreen(
         state = state,
-        aisleNameState = viewModel.aisleNameState,
+        storeNameState = viewModel.storeNameState,
+        aisleNameState = viewModel.newAisleNameState,
         onAddAisle = viewModel::addAisle,
-        onStoreNameChange = viewModel::onStoreNameChange,
-        onStoreColorChange = viewModel::onStoreColorChange,
-        onAisleNameChange = viewModel::onAisleNameChange,
-        onDeleteStore = viewModel::delete,
+        onStoreColorChange = viewModel::changeStoreColor,
+        onDeleteStore = viewModel::deleteStore,
         onDeleteAisle = viewModel::deleteAisle,
-        onSave = viewModel::save,
         onBack = onBack,
     )
 }
@@ -113,40 +101,36 @@ fun StoreRoute(
 @Composable
 fun StoreScreen(
     state: StoreUiState,
+    storeNameState: TextFieldState,
     aisleNameState: TextFieldState,
     onAddAisle: () -> Unit,
-    onStoreNameChange: (name: String) -> Unit,
     onStoreColorChange: (color: StoreColor) -> Unit,
-    onAisleNameChange: (aisleId: String, name: String) -> Unit,
     onDeleteStore: (id: String) -> String,
-    onDeleteAisle: (aisleId: String) -> Unit,
-    onSave: () -> Unit,
+    onDeleteAisle: (id: String) -> Unit,
     onBack: () -> Unit,
 ) {
     val resultEventBus = LocalResultEventBus.current
-
-    val store = (state as? StoreUiState.Success)?.store
-    val isValid = (state as? StoreUiState.Success)?.isValid == true
-    val title = (state as? StoreUiState.Success)?.title.orEmpty()
 
     var showConfirmDialog by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
             AppTopBar(
-                title = title,
+                title = state.title,
                 actions = {
-                    IconButton(
-                        shape = MaterialTheme.shapes.small,
-                        onClick = { showConfirmDialog = true },
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.delete),
-                            contentDescription = stringResource(
-                                R.string.delete_store,
-                                store?.name.orEmpty(),
-                            ),
-                        )
+                    if (state is StoreUiState.Success) {
+                        IconButton(
+                            shape = MaterialTheme.shapes.small,
+                            onClick = { showConfirmDialog = true },
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.delete),
+                                contentDescription = stringResource(
+                                    R.string.delete_store,
+                                    state.title,
+                                ),
+                            )
+                        }
                     }
                 },
                 onBack = onBack,
@@ -159,51 +143,18 @@ fun StoreScreen(
                 modifier = Modifier.zIndex(1f),
             )
         },
-        floatingActionButton = {
-            AnimatedVisibility(
-                visible = isValid,
-                enter = slideIn(
-                    tween(
-                        200,
-                        easing = FastOutSlowInEasing,
-                    ),
-                ) { size ->
-                    IntOffset(x = size.width, y = size.height)
-                },
-                exit = slideOut(
-                    tween(
-                        200,
-                        easing = FastOutLinearInEasing,
-                    ),
-                ) { size ->
-                    IntOffset(x = size.width, y = size.height)
-                },
-            ) {
-                FloatingActionButton(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    onClick = onSave,
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.save),
-                        contentDescription = stringResource(R.string.store_save_changes),
-                    )
-                }
-            }
-        },
     ) { padding ->
         when (state) {
-            StoreUiState.Loading,
-            StoreUiState.NotFound,
-            StoreUiState.Deleted,
+            is StoreUiState.Loading,
+            is StoreUiState.NotFound,
+            is StoreUiState.Deleted,
             -> Box(modifier = Modifier.padding(padding))
 
             is StoreUiState.Success -> {
                 StoreContent(
                     state = state,
-                    onStoreNameChange = onStoreNameChange,
+                    storeNameState = storeNameState,
                     onStoreColorChange = onStoreColorChange,
-                    onAisleNameChange = onAisleNameChange,
                     onDeleteAisle = onDeleteAisle,
                     contentPadding = padding,
                 )
@@ -268,10 +219,9 @@ fun BottomBar(
 @Composable
 fun StoreContent(
     state: StoreUiState.Success,
-    onStoreNameChange: (name: String) -> Unit,
+    storeNameState: TextFieldState,
     onStoreColorChange: (color: StoreColor) -> Unit,
-    onAisleNameChange: (aisleId: String, name: String) -> Unit,
-    onDeleteAisle: (String) -> Unit,
+    onDeleteAisle: (id: String) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
 ) {
@@ -291,13 +241,6 @@ fun StoreContent(
             modifier = Modifier.padding(horizontal = dimensionResource(R.dimen.spacing_small)),
         ) {
             LabeledSection(title = stringResource(R.string.store_name)) {
-                val storeNameState = rememberTextFieldState(store.name)
-
-                LaunchedEffect(storeNameState) {
-                    snapshotFlow { storeNameState.text.toString() }
-                        .collect { onStoreNameChange(it) }
-                }
-
                 AppTextField(
                     placeholder = stringResource(R.string.store_name),
                     state = storeNameState,
@@ -333,7 +276,7 @@ fun StoreContent(
                         HorizontalDivider()
                     }
 
-                    items(key = { it.id }, items = aisles) { aisle ->
+                    items(key = { it.aisle.id }, items = aisles) { (aisle, state) ->
                         Column {
                             AppListItem(
                                 leadingContent = {
@@ -346,14 +289,6 @@ fun StoreContent(
                                     )
                                 },
                                 content = {
-                                    val aisleNameState = rememberTextFieldState(aisle.name)
-
-                                    LaunchedEffect(aisleNameState) {
-                                        snapshotFlow { aisleNameState.text.toString() }.collect {
-                                            onAisleNameChange(aisle.id, it)
-                                        }
-                                    }
-
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
                                             text = aisle.pos.toString().padStart(2, '0'),
@@ -362,7 +297,7 @@ fun StoreContent(
                                         )
 
                                         TextField(
-                                            state = aisleNameState,
+                                            state = state,
                                             shape = MaterialTheme.shapes.small,
                                             lineLimits = TextFieldLineLimits.SingleLine,
                                             colors = TextFieldDefaults.colors(
@@ -446,7 +381,7 @@ private fun StoreColorSelector(
     }
 }
 
-private class StoreParameterProvider : PreviewParameterProvider<StoreUiState> {
+private class StoreParameterProvider : NamedPreviewParameterProvider<StoreUiState>() {
     private val store = PreviewData.stores.first()
 
     override val values: Sequence<StoreUiState> = sequenceOf(
@@ -454,22 +389,16 @@ private class StoreParameterProvider : PreviewParameterProvider<StoreUiState> {
         StoreUiState.Success(
             store = store,
             aisles = emptyList(),
-            title = store.name,
             productCount = 0,
-            isValid = false,
         ),
         StoreUiState.Success(
             store = store,
-            aisles = PreviewData.aisles.filter { it.storeId == store.id },
-            title = store.name,
+            aisles = PreviewData.aisles
+                .filter { it.storeId == store.id }
+                .sortedBy { it.pos }.map { AisleItem(it, TextFieldState(it.name)) },
             productCount = 3,
-            isValid = true,
         ),
     )
-
-    override fun getDisplayName(index: Int): String? = listOf("Loading", "Empty", "Content").getOrNull(index)?.let {
-        "${index + 1}: $it"
-    }
 }
 
 @Preview
@@ -479,16 +408,13 @@ private fun StoreScreenPreview(@PreviewParameter(StoreParameterProvider::class) 
         CompositionLocalProvider(LocalResultEventBus provides ResultEventBus()) {
             StoreScreen(
                 state = state,
+                storeNameState = TextFieldState(state.title),
                 aisleNameState = TextFieldState(),
                 onAddAisle = {},
-                onStoreNameChange = {},
                 onStoreColorChange = {},
-                onAisleNameChange = { _, _ -> },
                 onDeleteStore = { "" },
                 onDeleteAisle = {},
-                onSave = {},
-                onBack = {},
-            )
+            ) {}
         }
     }
 }

@@ -6,25 +6,29 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.mef45.aisling.data.repository.AisleRepository
 import io.github.mef45.aisling.data.repository.ProductRepository
 import io.github.mef45.aisling.data.repository.StoreRepository
+import io.github.mef45.aisling.model.ListItem
 import io.github.mef45.aisling.model.ProductStatus
-import io.github.mef45.aisling.model.ProductTree
 import io.github.mef45.aisling.model.buildProductTree
+import io.github.mef45.aisling.model.toListItems
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class HistoryUiState(
-    val isLoading: Boolean = true,
-    val tree: ProductTree = ProductTree(emptyList()),
-    val checked: Set<String> = emptySet(),
-    val productIds: Set<String> = emptySet(),
-) {
-    val isEmpty: Boolean get() = !isLoading && tree.isEmpty
+sealed interface HistoryUiState {
+    data object Loading : HistoryUiState
+
+    data object Empty : HistoryUiState
+
+    data class Success(
+        val items: List<ListItem> = emptyList(),
+        val selected: Set<String> = emptySet(),
+    ) : HistoryUiState
 }
 
 @HiltViewModel
@@ -34,38 +38,47 @@ class HistoryViewModel @Inject constructor(
     private val productRepository: ProductRepository,
 ) : ViewModel() {
     private val products = productRepository.getArchivedProductsStream()
+    private val tree = combine(
+        storeRepository.getStoresStream(),
+        aisleRepository.getAislesStream(),
+        products,
+    ) { stores, aisles, products -> buildProductTree(stores, aisles, products) }
 
     private val selected = MutableStateFlow(emptySet<String>())
 
     val uiState: StateFlow<HistoryUiState> = combine(
-        storeRepository.getStoresStream(),
-        aisleRepository.getAislesStream(),
-        products,
+        tree,
         selected,
-    ) { stores, aisles, products, selected ->
-        val productIds = products.mapTo(HashSet()) { it.id }
-        HistoryUiState(
-            isLoading = false,
-            tree = buildProductTree(stores, aisles, products),
-            checked = selected intersect productIds,
-            productIds = productIds,
-        )
+    ) { tree, selected ->
+        when {
+            tree.isEmpty -> HistoryUiState.Empty
+
+            else -> {
+                HistoryUiState.Success(
+                    items = tree.toListItems(emptySet(), false) { it.id in selected },
+                    selected = selected,
+                )
+            }
+        }
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
-        HistoryUiState(),
+        HistoryUiState.Loading,
     )
 
     fun selectProduct(id: String) {
         selected.update { if (id in it) it - id else it + id }
     }
 
-    fun selectAll() {
-        selected.value = uiState.value.productIds
+    fun toggleSelectAll() {
+        viewModelScope.launch {
+            val ids = products.first().mapTo(HashSet()) { it.id }
+            selected.update { if (it.containsAll(ids)) emptySet() else ids }
+        }
     }
 
     fun restoreSelected() {
-        val ids = uiState.value.checked
+        val ids = selected.value
 
         if (ids.isEmpty()) return
 
@@ -77,7 +90,7 @@ class HistoryViewModel @Inject constructor(
     }
 
     fun deleteSelected(): Set<String>? {
-        val ids = uiState.value.checked
+        val ids = selected.value
 
         if (ids.isEmpty()) return null
 

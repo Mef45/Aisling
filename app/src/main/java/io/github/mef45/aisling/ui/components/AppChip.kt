@@ -1,10 +1,7 @@
 package io.github.mef45.aisling.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.FilterChip
@@ -32,6 +29,7 @@ fun Chip(
     label: String,
     trailingIcon: @Composable (() -> Unit)? = null,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
         FilterChip(
@@ -54,6 +52,7 @@ fun Chip(
                 selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
                 selectedTrailingIconColor = MaterialTheme.colorScheme.onPrimary,
             ),
+            modifier = modifier,
             onClick = onClick,
         )
     }

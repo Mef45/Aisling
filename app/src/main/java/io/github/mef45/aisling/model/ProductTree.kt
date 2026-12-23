@@ -1,5 +1,39 @@
 package io.github.mef45.aisling.model
 
+sealed interface ListItem {
+    val id: String
+
+    data class StoreHeader(
+        override val id: String,
+        val color: StoreColor?,
+        val name: String?,
+        val done: Int,
+        val total: Int,
+        val expanded: Boolean,
+    ) : ListItem
+
+    data class AisleHeader(
+        override val id: String,
+        val pos: Int?,
+        val name: String?,
+        val done: Int,
+        val total: Int,
+        val expanded: Boolean,
+    ) : ListItem
+
+    data class CartHeader(
+        override val id: String,
+        val done: Int,
+        val expanded: Boolean,
+    ) : ListItem
+
+    data class ProductRow(
+        override val id: String,
+        val product: Product,
+        val checked: Boolean,
+    ) : ListItem
+}
+
 data class ProductTree(val stores: List<StoreNode>) {
     val isEmpty: Boolean get() = stores.isEmpty()
 }
@@ -24,6 +58,86 @@ data class AisleNode(
     val done: Int = products.done
 
     val active: List<Product> = products.filter { !it.isInCart }
+}
+
+fun ProductTree.toListItems(
+    collapsedSectionIds: Set<String>,
+    split: Boolean = false,
+    isChecked: (Product) -> Boolean = { it.isInCart },
+) = buildList {
+    for (storeNode in stores) {
+        val storeId = storeNode.store?.id ?: "no_store"
+
+        val storeExpanded = storeId !in collapsedSectionIds
+
+        add(
+            ListItem.StoreHeader(
+                id = storeId,
+                color = storeNode.store?.color,
+                name = storeNode.store?.name,
+                done = storeNode.done,
+                total = storeNode.total,
+                expanded = storeExpanded,
+            ),
+        )
+
+        if (!storeExpanded) continue
+
+        for (aisleNode in storeNode.aisles) {
+            val aisleId = aisleNode.aisle?.id ?: "$storeId:no_aisle"
+
+            val aisleExpanded = aisleId !in collapsedSectionIds
+
+            val products = if (split) aisleNode.active else aisleNode.products
+
+            if (products.isEmpty()) continue
+
+            if (storeNode.store != null) {
+                add(
+                    ListItem.AisleHeader(
+                        id = aisleId,
+                        pos = aisleNode.aisle?.pos,
+                        name = aisleNode.aisle?.name,
+                        done = aisleNode.done,
+                        total = aisleNode.total,
+                        expanded = aisleExpanded,
+                    ),
+                )
+            }
+
+            if (!aisleExpanded) continue
+
+            products.forEach { product ->
+                add(
+                    ListItem.ProductRow(
+                        id = product.id,
+                        product = product,
+                        checked = isChecked(product),
+                    ),
+                )
+            }
+        }
+
+        if (split && storeNode.cart.isNotEmpty()) {
+            val cartId = "$storeId:cart"
+
+            val cartExpanded = cartId !in collapsedSectionIds
+
+            add(ListItem.CartHeader(id = cartId, done = storeNode.done, expanded = cartExpanded))
+
+            if (!cartExpanded) continue
+
+            storeNode.cart.forEach { product ->
+                add(
+                    ListItem.ProductRow(
+                        id = product.id,
+                        product = product,
+                        checked = product.isInCart,
+                    ),
+                )
+            }
+        }
+    }
 }
 
 fun buildProductTree(

@@ -62,4 +62,3 @@ val Typography = Typography(
 )
 
 fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = "tnum")
-fun TextStyle.strikethrough(): TextStyle = copy(textDecoration = TextDecoration.LineThrough)
